@@ -1,12 +1,12 @@
 {
-  "version": 1,
+  "version": 2,
   "updated_at": "2026-08-16",
   "sources": [
     {
       "id": "phimmoi",
       "name": "Phim Mới",
       "category": "movie",
-      "baseUrl": "https://phimmoi.net/",
+      "baseUrl": "https://phimmoic.sh/",
       "icon": "🎬",
       "enabled": true
     },
@@ -14,7 +14,7 @@
       "id": "animehay",
       "name": "Anime Hay",
       "category": "anime",
-      "baseUrl": "https://animehay.tv/",
+      "baseUrl": "https://animehay11.site/",
       "icon": "🎌",
       "enabled": true
     }

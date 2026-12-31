@@ -21,4 +21,13 @@
     <color name="white">#FFFFFF</color>
     <color name="header_subtitle">#DCE8FF</color>
     <color name="header_icon_bg">#29FFFFFF</color>
+
+    <!-- Màu thông báo nổi (AppNotice) -->
+    <color name="notice_bg">#263346</color>
+    <color name="notice_stroke">#3A4B63</color>
+    <color name="notice_text">#F8FAFC</color>
+    <color name="notice_success">#34D399</color>
+    <color name="notice_info">#60A5FA</color>
+    <color name="notice_warning">#FBBF24</color>
+    <color name="notice_error">#F87171</color>
 </resources>

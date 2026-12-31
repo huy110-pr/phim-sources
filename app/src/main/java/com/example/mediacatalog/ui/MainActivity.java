@@ -22,7 +22,6 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ListView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -36,6 +35,7 @@ import com.example.mediacatalog.data.SourceModel;
 import com.example.mediacatalog.data.SourceRepository;
 import com.example.mediacatalog.network.ApiService;
 import com.example.mediacatalog.util.AdFilterUtil;
+import com.example.mediacatalog.util.AppNotice;
 import com.example.mediacatalog.util.CacheManager;
 import com.example.mediacatalog.util.EdgeToEdgeHelper;
 import com.example.mediacatalog.util.SettingsManager;
@@ -188,8 +188,7 @@ public class MainActivity extends AppCompatActivity {
             public void onRemove(ContinueWatchingHelper.Item item) {
                 continueWatchingHelper.delete(item.id);
                 loadContinueWatching();
-                Toast.makeText(MainActivity.this,
-                        "Đã xóa khỏi danh sách", Toast.LENGTH_SHORT).show();
+                AppNotice.info(MainActivity.this, "Đã xóa khỏi danh sách xem dở");
             }
         });
         recyclerContinueWatching.setAdapter(continueAdapter);
@@ -201,8 +200,7 @@ public class MainActivity extends AppCompatActivity {
                     .setPositiveButton("Xóa", (d, w) -> {
                         continueWatchingHelper.clearAll();
                         loadContinueWatching();
-                        Toast.makeText(MainActivity.this,
-                                "Đã xóa tất cả", Toast.LENGTH_SHORT).show();
+                        AppNotice.success(MainActivity.this, "Đã xóa toàn bộ danh sách xem dở");
                     })
                     .setNegativeButton("Hủy", null)
                     .show();
@@ -288,7 +286,7 @@ public class MainActivity extends AppCompatActivity {
         btnFetch.setOnClickListener(v -> {
             String url = edtUrl.getText().toString().trim();
             if (url.isEmpty()) {
-                Toast.makeText(this, "Vui lòng nhập link", Toast.LENGTH_SHORT).show();
+                AppNotice.warning(this, "Vui lòng nhập link trang phim");
                 return;
             }
             hideKeyboard(edtUrl);
@@ -359,7 +357,7 @@ public class MainActivity extends AppCompatActivity {
         btnAutoUpdate.setOnClickListener(v -> {
             if (cacheManager.shouldCheckUpdate()) {
                 UpdateCheckWorker.enqueueOneTime(MainActivity.this);
-                Toast.makeText(this, "Đang kiểm tra phim mới...", Toast.LENGTH_SHORT).show();
+                AppNotice.info(this, "Đang kiểm tra phim mới...");
             } else {
                 new android.app.AlertDialog.Builder(this)
                         .setTitle("Đã kiểm tra gần đây")
@@ -367,7 +365,7 @@ public class MainActivity extends AppCompatActivity {
                                 "Vẫn muốn kiểm tra lại?")
                         .setPositiveButton("Kiểm tra lại", (d, w) -> {
                             UpdateCheckWorker.enqueueOneTime(MainActivity.this);
-                            Toast.makeText(this, "Đang kiểm tra...", Toast.LENGTH_SHORT).show();
+                            AppNotice.info(this, "Đang kiểm tra phim mới...");
                         })
                         .setNegativeButton("Hủy", null)
                         .show();
@@ -380,8 +378,7 @@ public class MainActivity extends AppCompatActivity {
             if (!selectedLink.isEmpty()) {
                 openInWebView(selectedLink);
             } else {
-                Toast.makeText(this, "Không có link để mở",
-                        Toast.LENGTH_SHORT).show();
+                AppNotice.warning(this, "Không có link để mở");
             }
         });
 
@@ -625,23 +622,22 @@ public class MainActivity extends AppCompatActivity {
                         fullLinkList.addAll(parsedLinks);
                         fullTitleList.addAll(displayList);
 
-                        if (finalAdBlocked > 0) {
-                            Toast.makeText(MainActivity.this,
-                                    "🚫 Đã chặn " + finalAdBlocked + " quảng cáo",
-                                    Toast.LENGTH_SHORT).show();
-                        }
-
                         if (displayList.isEmpty()) {
                             showEmpty("Không tìm thấy dữ liệu phù hợp");
+                            if (finalAdBlocked > 0) {
+                                AppNotice.warning(MainActivity.this,
+                                        "Đã chặn " + finalAdBlocked + " quảng cáo, không có kết quả phù hợp");
+                            }
                         } else {
                             refreshBookmarkCache();
                             currentListAdapter = new BookmarkAdapter(
                                     MainActivity.this, displayList, new ArrayList<>(linkList));
                             listView.setAdapter(currentListAdapter);
                             showList();
-                            Toast.makeText(MainActivity.this,
-                                    "📋 Đã lấy " + displayList.size() + " kết quả",
-                                    Toast.LENGTH_SHORT).show();
+                            String msg = finalAdBlocked > 0
+                                    ? "Đã lấy " + displayList.size() + " kết quả • chặn " + finalAdBlocked + " quảng cáo"
+                                    : "Đã lấy " + displayList.size() + " kết quả";
+                            AppNotice.success(MainActivity.this, msg);
                         }
                     });
                 });
@@ -778,8 +774,7 @@ public class MainActivity extends AppCompatActivity {
         listView.setAdapter(currentListAdapter);
         showList();
         if (showToast) {
-            Toast.makeText(this, "Tìm thấy " + searchResults.size() + " kết quả",
-                    Toast.LENGTH_SHORT).show();
+            AppNotice.info(this, "Tìm thấy " + searchResults.size() + " kết quả");
         }
     }
 
@@ -884,8 +879,7 @@ public class MainActivity extends AppCompatActivity {
         currentListAdapter = new BookmarkAdapter(this, titles, links);
         listView.setAdapter(currentListAdapter);
         showList();
-        Toast.makeText(this, "Có " + bookmarks.size() + " bookmark",
-                Toast.LENGTH_SHORT).show();
+        AppNotice.info(this, "Đang hiển thị " + bookmarks.size() + " phim đã lưu");
     }
 
     // ============================================================
@@ -942,14 +936,14 @@ public class MainActivity extends AppCompatActivity {
                     dbHelper.deleteBookmarkByLink(link);
                     bookmarkedLinks.remove(link);
                     holder.btnBookmark.setImageResource(R.drawable.ic_star_border);
-                    Toast.makeText(context, "Đã xóa khỏi bookmark",
-                            Toast.LENGTH_SHORT).show();
+                    AppNotice.info(MainActivity.this, "Đã xóa khỏi Đã lưu");
                 } else {
                     dbHelper.addBookmark(title, link);
                     bookmarkedLinks.add(link);
                     holder.btnBookmark.setImageResource(R.drawable.ic_star_filled);
-                    Toast.makeText(context, "Đã thêm bookmark",
-                            Toast.LENGTH_SHORT).show();
+                    AppNotice.show(MainActivity.this, "Đã thêm vào Đã lưu",
+                            AppNotice.Type.SUCCESS, 2800L, 0,
+                            "Xem", MainActivity.this::showBookmarks);
                 }
             });
 
@@ -957,8 +951,7 @@ public class MainActivity extends AppCompatActivity {
                 if (!link.isEmpty()) {
                     openInWebView(link);
                 } else {
-                    Toast.makeText(context, "Không có link để mở",
-                            Toast.LENGTH_SHORT).show();
+                    AppNotice.warning(MainActivity.this, "Không có link để mở");
                 }
             });
 

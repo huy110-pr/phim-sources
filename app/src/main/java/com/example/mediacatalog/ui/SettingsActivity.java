@@ -26,6 +26,7 @@ import com.example.mediacatalog.R;
 import com.example.mediacatalog.data.DatabaseHelper;
 import com.example.mediacatalog.service.DnsVpnService;
 import com.example.mediacatalog.util.AdFilterUtil;
+import com.example.mediacatalog.util.AppNotice;
 import com.example.mediacatalog.util.EdgeToEdgeHelper;
 import com.example.mediacatalog.util.SettingsManager;
 import com.example.mediacatalog.worker.UpdateCheckWorker;
@@ -65,7 +66,7 @@ public class SettingsActivity extends AppCompatActivity {
                     onVpnPermissionGranted();
                 } else {
                     syncVpnUi(false);
-                    Toast.makeText(this, "Quyền VPN bị từ chối", Toast.LENGTH_SHORT).show();
+                    AppNotice.warning(this, "Quyền VPN bị từ chối");
                 }
             });
 
@@ -202,10 +203,9 @@ public class SettingsActivity extends AppCompatActivity {
         switchAutoUpdate.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isUpdatingUI) return;
             UpdateCheckWorker.setPeriodicEnabled(this, isChecked);
-            Toast.makeText(this,
+            AppNotice.info(this,
                     isChecked ? "Đã bật tự kiểm tra phim mới mỗi 6 giờ"
-                            : "Đã tắt tự kiểm tra phim mới nền",
-                    Toast.LENGTH_SHORT).show();
+                            : "Đã tắt tự kiểm tra phim mới nền");
         });
 
         // ============ Export / Import Bookmark ============
@@ -224,8 +224,7 @@ public class SettingsActivity extends AppCompatActivity {
                             SharedPreferences p = getSharedPreferences(
                                     "media_catalog_prefs", MODE_PRIVATE);
                             p.edit().remove("url_history").apply();
-                            Toast.makeText(this, "Đã xóa lịch sử link",
-                                    Toast.LENGTH_SHORT).show();
+                            AppNotice.success(this, "Đã xóa lịch sử link");
                         })
                         .setNegativeButton("Hủy", null)
                         .show());
@@ -281,15 +280,13 @@ public class SettingsActivity extends AppCompatActivity {
                 int count = bookmarks.size();
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        Toast.makeText(this, "Đã xuất " + count + " bookmark",
-                                Toast.LENGTH_SHORT).show();
+                        AppNotice.success(this, "Đã xuất " + count + " bookmark ra file JSON");
                     }
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        Toast.makeText(this, "Lỗi xuất bookmark: " + e.getMessage(),
-                                Toast.LENGTH_SHORT).show();
+                        AppNotice.error(this, "Lỗi xuất bookmark: " + e.getMessage());
                     }
                 });
             }
@@ -325,16 +322,14 @@ public class SettingsActivity extends AppCompatActivity {
                 int finalSkipped = skipped;
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        Toast.makeText(this,
-                                "Đã nhập " + finalImported + " bookmark (bỏ qua " + finalSkipped + " trùng)",
-                                Toast.LENGTH_LONG).show();
+                        AppNotice.success(this,
+                                "Đã nhập " + finalImported + " bookmark (bỏ qua " + finalSkipped + " trùng)");
                     }
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        Toast.makeText(this, "File JSON không hợp lệ: " + e.getMessage(),
-                                Toast.LENGTH_LONG).show();
+                        AppNotice.error(this, "File JSON không hợp lệ: " + e.getMessage());
                     }
                 });
             }
@@ -371,7 +366,7 @@ public class SettingsActivity extends AppCompatActivity {
                         .setPositiveButton("Xóa", (d2, w2) -> {
                             AdFilterUtil.removeCustomHost(this, selected);
                             updateBlocklistSummary();
-                            Toast.makeText(this, "Đã bỏ chặn " + selected, Toast.LENGTH_SHORT).show();
+                            AppNotice.info(this, "Đã bỏ chặn " + selected);
                         })
                         .setNegativeButton("Hủy", null)
                         .show();
@@ -396,10 +391,9 @@ public class SettingsActivity extends AppCompatActivity {
                     String raw = input.getText().toString().trim();
                     if (AdFilterUtil.addCustomHost(this, raw)) {
                         updateBlocklistSummary();
-                        Toast.makeText(this, "Đã thêm vào danh sách chặn", Toast.LENGTH_SHORT).show();
+                        AppNotice.success(this, "Đã thêm vào danh sách chặn");
                     } else {
-                        Toast.makeText(this, "Tên miền không hợp lệ hoặc đã tồn tại",
-                                Toast.LENGTH_SHORT).show();
+                        AppNotice.warning(this, "Tên miền không hợp lệ hoặc đã tồn tại");
                     }
                 })
                 .setNegativeButton("Hủy", null)
@@ -416,13 +410,12 @@ public class SettingsActivity extends AppCompatActivity {
             try {
                 ContextCompat.startForegroundService(this, restart);
                 updateVpnStatus(true);
-                Toast.makeText(this, runningMsg, Toast.LENGTH_SHORT).show();
+                AppNotice.success(this, runningMsg);
             } catch (Exception e) {
-                Toast.makeText(this, "Không thể khởi động lại VPN: " + e.getMessage(),
-                        Toast.LENGTH_SHORT).show();
+                AppNotice.error(this, "Không thể khởi động lại VPN: " + e.getMessage());
             }
         } else {
-            Toast.makeText(this, idleMsg, Toast.LENGTH_SHORT).show();
+            AppNotice.info(this, idleMsg);
         }
     }
 
@@ -443,8 +436,7 @@ public class SettingsActivity extends AppCompatActivity {
                 startActivity(new Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://play.google.com/store/apps/details?id=" + warpPkg)));
             } catch (Exception ex) {
-                Toast.makeText(this, "Không tìm thấy app Cloudflare 1.1.1.1 hoặc cửa hàng ứng dụng",
-                        Toast.LENGTH_SHORT).show();
+                AppNotice.warning(this, "Không tìm thấy app Cloudflare 1.1.1.1 hoặc cửa hàng ứng dụng");
             }
         }
     }
@@ -534,12 +526,10 @@ public class SettingsActivity extends AppCompatActivity {
             Intent intent = new Intent(this, DnsVpnService.class);
             ContextCompat.startForegroundService(this, intent);
             syncVpnUi(true);
-            Toast.makeText(this, "VPN đã bật - Chặn quảng cáo & " + getDnsLabel(),
-                    Toast.LENGTH_SHORT).show();
+            AppNotice.success(this, "VPN đã bật • Chặn quảng cáo & " + getDnsLabel());
         } catch (Exception e) {
             syncVpnUi(false);
-            Toast.makeText(this, "Không thể bật VPN: " + e.getMessage(),
-                    Toast.LENGTH_SHORT).show();
+            AppNotice.error(this, "Không thể bật VPN: " + e.getMessage());
         }
     }
 
@@ -552,7 +542,7 @@ public class SettingsActivity extends AppCompatActivity {
         getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE)
                 .edit().putBoolean(DnsVpnService.KEY_VPN_ENABLED, false).apply();
         syncVpnUi(false);
-        Toast.makeText(this, "VPN đã tắt", Toast.LENGTH_SHORT).show();
+        AppNotice.info(this, "VPN đã tắt");
     }
 
     private void updateVpnStatus(boolean isOn) {

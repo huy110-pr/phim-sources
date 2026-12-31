@@ -35,7 +35,6 @@ import android.widget.ImageButton;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -50,6 +49,7 @@ import com.example.mediacatalog.data.ContinueWatchingHelper;
 import com.example.mediacatalog.data.DatabaseHelper;
 import com.example.mediacatalog.model.WebTab;
 import com.example.mediacatalog.util.AdFilterUtil;
+import com.example.mediacatalog.util.AppNotice;
 import com.example.mediacatalog.util.EdgeToEdgeHelper;
 import com.example.mediacatalog.util.EpisodeParser;
 import com.example.mediacatalog.util.SettingsManager;
@@ -633,7 +633,7 @@ public class WebViewActivity extends AppCompatActivity {
             startActivity(intent);
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(this, "Không có ứng dụng để mở liên kết này", Toast.LENGTH_SHORT).show();
+            AppNotice.warning(this, "Không có ứng dụng để mở liên kết này", 62);
             return false;
         }
     }
@@ -655,7 +655,7 @@ public class WebViewActivity extends AppCompatActivity {
                 view.loadUrl(fallback);
             }
         } catch (URISyntaxException e) {
-            Toast.makeText(this, "Liên kết không hợp lệ", Toast.LENGTH_SHORT).show();
+            AppNotice.error(this, "Liên kết không hợp lệ", 62);
         }
     }
 
@@ -689,13 +689,13 @@ public class WebViewActivity extends AppCompatActivity {
         if (dbHelper.isBookmarked(currentUrl)) {
             dbHelper.deleteBookmarkByLink(currentUrl);
             btnBookmarkToggle.setImageResource(R.drawable.ic_star_border);
-            Toast.makeText(this, "Đã bỏ lưu trang", Toast.LENGTH_SHORT).show();
+            AppNotice.info(this, "Đã bỏ lưu trang", 62);
         } else {
             String title = webView.getTitle();
             if (title == null || title.isEmpty()) title = currentUrl;
             dbHelper.addBookmark(title, currentUrl);
             btnBookmarkToggle.setImageResource(R.drawable.ic_star_filled);
-            Toast.makeText(this, "Đã lưu trang - xem lại trong Bookmark", Toast.LENGTH_SHORT).show();
+            AppNotice.success(this, "Đã lưu trang vào mục Đã lưu", 62);
         }
     }
 
@@ -805,7 +805,7 @@ public class WebViewActivity extends AppCompatActivity {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("url", currentUrl));
-            Toast.makeText(this, "Đã sao chép link", Toast.LENGTH_SHORT).show();
+            AppNotice.success(this, "Đã sao chép link", 62);
         }
     }
 
@@ -818,9 +818,8 @@ public class WebViewActivity extends AppCompatActivity {
             webView.getSettings().setDisplayZoomControls(false);
             webView.reload();
         }
-        Toast.makeText(this,
-                isDesktopMode ? "Đã bật chế độ máy tính" : "Đã về chế độ điện thoại",
-                Toast.LENGTH_SHORT).show();
+        AppNotice.info(this,
+                isDesktopMode ? "Đã bật chế độ máy tính" : "Đã về chế độ điện thoại", 62);
     }
 
     private void showEditUrlDialog() {
@@ -842,7 +841,7 @@ public class WebViewActivity extends AppCompatActivity {
                     if (raw.isEmpty()) return;
                     String lower = raw.toLowerCase(Locale.ROOT);
                     if (lower.startsWith("http://")) {
-                        Toast.makeText(this, "Chỉ hỗ trợ liên kết HTTPS", Toast.LENGTH_SHORT).show();
+                        AppNotice.warning(this, "Chỉ hỗ trợ liên kết HTTPS", 62);
                         return;
                     }
                     if (!lower.startsWith("https://")) {
@@ -867,7 +866,7 @@ public class WebViewActivity extends AppCompatActivity {
                         .build();
                 enterPictureInPictureMode(params);
             } catch (Exception e) {
-                Toast.makeText(this, "Thiết bị không hỗ trợ PiP", Toast.LENGTH_SHORT).show();
+                AppNotice.error(this, "Thiết bị không hỗ trợ thu nhỏ (PiP)", 62);
             }
         }
     }

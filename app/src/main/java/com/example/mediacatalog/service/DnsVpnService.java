@@ -14,6 +14,7 @@ import android.system.OsConstants;
 import android.system.StructPollfd;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 
@@ -26,8 +27,24 @@ import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.Socket;
+import java.net.UnknownHostException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import javax.net.SocketFactory;
+
+import okhttp3.Dns;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 public class DnsVpnService extends VpnService implements Runnable {
 
@@ -42,22 +59,33 @@ public class DnsVpnService extends VpnService implements Runnable {
     public static final String PREFS_SETTINGS = "app_settings";
     public static final String KEY_VPN_ENABLED = "vpn_enabled";
     public static final String KEY_DNS_PROVIDER = "dns_provider";
+    public static final String KEY_DOH_ENABLED = "dns_doh_enabled";
     public static final String DNS_PROVIDER_CLOUDFLARE = "cloudflare";
     public static final String DNS_PROVIDER_ADGUARD = "adguard";
 
     private static final String VPN_ADDRESS = "10.111.222.1";
     private static final String CLOUDFLARE_PRIMARY = "1.1.1.1";
     private static final String CLOUDFLARE_SECONDARY = "1.0.0.1";
+    private static final String CLOUDFLARE_DOH_HOST = "cloudflare-dns.com";
+    private static final String CLOUDFLARE_DOH_URL = "https://cloudflare-dns.com/dns-query";
+
     private static final String ADGUARD_PRIMARY = "94.140.14.14";
     private static final String ADGUARD_SECONDARY = "94.140.15.15";
+    private static final String ADGUARD_DOH_HOST = "dns.adguard-dns.com";
+    private static final String ADGUARD_DOH_URL = "https://dns.adguard-dns.com/dns-query";
+
+    private static final MediaType DNS_MESSAGE_TYPE = MediaType.get("application/dns-message");
     private static final int DNS_POOL_SIZE = 8;
 
     private volatile String activeDnsPrimary = CLOUDFLARE_PRIMARY;
     private volatile String activeDnsSecondary = CLOUDFLARE_SECONDARY;
-    private volatile String activeDnsLabel = "DNS 1.1.1.1";
+    private volatile String activeDohUrl = CLOUDFLARE_DOH_URL;
+    private volatile boolean activeDohEnabled = true;
+    private volatile String activeDnsLabel = "Cloudflare DoH";
 
     private static volatile boolean running = false;
 
+    private OkHttpClient dohClient;
     private ParcelFileDescriptor vpnInterface = null;
     private Thread vpnThread;
     private ExecutorService dnsExecutor;
@@ -66,6 +94,86 @@ public class DnsVpnService extends VpnService implements Runnable {
 
     public static boolean isRunning() {
         return running;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        dohClient = createDohClient();
+    }
+
+    private OkHttpClient createDohClient() {
+        SocketFactory protectedFactory = new ProtectedSocketFactory();
+        Dns bootstrapDns = hostname -> {
+            if (CLOUDFLARE_DOH_HOST.equalsIgnoreCase(hostname)) {
+                return Arrays.asList(
+                        InetAddress.getByName(CLOUDFLARE_PRIMARY),
+                        InetAddress.getByName(CLOUDFLARE_SECONDARY));
+            }
+            if (ADGUARD_DOH_HOST.equalsIgnoreCase(hostname)) {
+                return Arrays.asList(
+                        InetAddress.getByName(ADGUARD_PRIMARY),
+                        InetAddress.getByName(ADGUARD_SECONDARY));
+            }
+            return Collections.singletonList(InetAddress.getByName(hostname));
+        };
+
+        return new OkHttpClient.Builder()
+                .socketFactory(protectedFactory)
+                .dns(bootstrapDns)
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(4, TimeUnit.SECONDS)
+                .writeTimeout(4, TimeUnit.SECONDS)
+                .build();
+    }
+
+    /** SocketFactory bảo vệ mọi TCP socket DoH khỏi vòng lặp route qua VPN. */
+    private final class ProtectedSocketFactory extends SocketFactory {
+        private final SocketFactory delegate = SocketFactory.getDefault();
+
+        private Socket protectSocket(Socket socket) {
+            if (!protect(socket)) {
+                Log.w(TAG, "Không thể protect DoH socket");
+            }
+            return socket;
+        }
+
+        @Override
+        public Socket createSocket() throws IOException {
+            return protectSocket(delegate.createSocket());
+        }
+
+        @Override
+        public Socket createSocket(String host, int port) throws IOException, UnknownHostException {
+            Socket s = createSocket();
+            s.connect(new java.net.InetSocketAddress(host, port));
+            return s;
+        }
+
+        @Override
+        public Socket createSocket(String host, int port, InetAddress localHost, int localPort)
+                throws IOException, UnknownHostException {
+            Socket s = createSocket();
+            s.bind(new java.net.InetSocketAddress(localHost, localPort));
+            s.connect(new java.net.InetSocketAddress(host, port));
+            return s;
+        }
+
+        @Override
+        public Socket createSocket(InetAddress host, int port) throws IOException {
+            Socket s = createSocket();
+            s.connect(new java.net.InetSocketAddress(host, port));
+            return s;
+        }
+
+        @Override
+        public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort)
+                throws IOException {
+            Socket s = createSocket();
+            s.bind(new java.net.InetSocketAddress(localAddress, localPort));
+            s.connect(new java.net.InetSocketAddress(address, port));
+            return s;
+        }
     }
 
     @Override
@@ -78,7 +186,6 @@ public class DnsVpnService extends VpnService implements Runnable {
         }
 
         if (intent != null && ACTION_RESTART.equals(intent.getAction())) {
-            // Không phát trạng thái tắt tạm thời khi chỉ khởi động lại để đổi DNS
             stopVpn(false);
         } else if (isLoopRunning) {
             Log.d(TAG, "VPN đã đang chạy");
@@ -138,7 +245,6 @@ public class DnsVpnService extends VpnService implements Runnable {
                     int length = in.read(buffer);
                     if (length <= 0) continue;
 
-                    // Copy gói tin trước khi chuyển sang thread pool xử lý song song
                     byte[] packetCopy = new byte[length];
                     System.arraycopy(buffer, 0, packetCopy, 0, length);
 
@@ -164,7 +270,6 @@ public class DnsVpnService extends VpnService implements Runnable {
 
     private void handlePacket(byte[] packet, int length, FileOutputStream out) {
         try {
-            // Chỉ xử lý IPv4 / UDP / port 53
             int version = (packet[0] >> 4) & 0x0F;
             if (version != 4) return;
 
@@ -211,7 +316,6 @@ public class DnsVpnService extends VpnService implements Runnable {
         }
     }
 
-    /** Trích xuất tên miền đầu tiên (QNAME) từ DNS query packet (RFC 1035). */
     private String extractQueryDomain(byte[] dns) {
         if (dns.length < 13) return null;
         int qdCount = ((dns[4] & 0xFF) << 8) | (dns[5] & 0xFF);
@@ -224,7 +328,6 @@ public class DnsVpnService extends VpnService implements Runnable {
             if (labelLen == 0) {
                 return sb.length() > 0 ? sb.toString() : null;
             }
-            // Không hỗ trợ nén con trỏ trong QNAME query để tránh vòng lặp
             if ((labelLen & 0xC0) != 0) return null;
             pos++;
             if (pos + labelLen > dns.length) return null;
@@ -237,14 +340,10 @@ public class DnsVpnService extends VpnService implements Runnable {
         return null;
     }
 
-    /** Tạo DNS response NXDOMAIN (RCODE=3) trả về ngay cho các domain bị chặn. */
     private byte[] buildNxDomainResponse(byte[] query) {
         byte[] response = query.clone();
-        // QR = 1 (response), giữ nguyên OPCODE/RD
         response[2] = (byte) ((query[2] & 0x79) | 0x80);
-        // RA = 1, RCODE = 3 (NXDOMAIN)
         response[3] = (byte) 0x83;
-        // ANCOUNT, NSCOUNT, ARCOUNT = 0
         for (int i = 6; i < 12; i++) {
             response[i] = 0;
         }
@@ -254,24 +353,71 @@ public class DnsVpnService extends VpnService implements Runnable {
     private void loadSelectedDns() {
         String provider = getSharedPreferences(PREFS_SETTINGS, MODE_PRIVATE)
                 .getString(KEY_DNS_PROVIDER, DNS_PROVIDER_CLOUDFLARE);
+        activeDohEnabled = getSharedPreferences(PREFS_SETTINGS, MODE_PRIVATE)
+                .getBoolean(KEY_DOH_ENABLED, true);
+
         if (DNS_PROVIDER_ADGUARD.equals(provider)) {
             activeDnsPrimary = ADGUARD_PRIMARY;
             activeDnsSecondary = ADGUARD_SECONDARY;
-            activeDnsLabel = "AdGuard DNS 94.140.14.14";
+            activeDohUrl = ADGUARD_DOH_URL;
+            activeDnsLabel = activeDohEnabled
+                    ? "AdGuard DoH (mã hóa)"
+                    : "AdGuard DNS 94.140.14.14";
         } else {
             activeDnsPrimary = CLOUDFLARE_PRIMARY;
             activeDnsSecondary = CLOUDFLARE_SECONDARY;
-            activeDnsLabel = "Cloudflare DNS 1.1.1.1";
+            activeDohUrl = CLOUDFLARE_DOH_URL;
+            activeDnsLabel = activeDohEnabled
+                    ? "Cloudflare DoH (mã hóa)"
+                    : "Cloudflare DNS 1.1.1.1";
         }
     }
 
     private byte[] queryDns(byte[] query) {
+        if (activeDohEnabled) {
+            byte[] dohResponse = queryDoH(query, activeDohUrl);
+            if (dohResponse != null) return dohResponse;
+        }
         byte[] response = queryUpstream(query, activeDnsPrimary);
         if (response != null) return response;
         return queryUpstream(query, activeDnsSecondary);
     }
 
-    /** Gửi DNS query đến upstream. QUAN TRỌNG: protect(socket) để tránh vòng lặp VPN. */
+    /** Truy vấn DNS mã hóa qua HTTPS (RFC 8484 - application/dns-message). */
+    private byte[] queryDoH(byte[] query, String url) {
+        OkHttpClient client = dohClient;
+        if (client == null || query.length < 12) return null;
+
+        // RFC 8484 khuyến nghị đặt transaction ID = 0 trên wire, rồi khôi phục lại ID gốc
+        byte origId0 = query[0];
+        byte origId1 = query[1];
+        byte[] bodyBytes = query.clone();
+        bodyBytes[0] = 0;
+        bodyBytes[1] = 0;
+
+        Request request = new Request.Builder()
+                .url(url)
+                .header("Accept", "application/dns-message")
+                .post(RequestBody.create(bodyBytes, DNS_MESSAGE_TYPE))
+                .build();
+
+        try (Response response = client.newCall(request).execute()) {
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body == null) {
+                Log.w(TAG, "DoH HTTP " + response.code() + " từ " + url);
+                return null;
+            }
+            byte[] result = body.bytes();
+            if (result.length < 12) return null;
+            result[0] = origId0;
+            result[1] = origId1;
+            return result;
+        } catch (Exception e) {
+            Log.w(TAG, "DoH failed (" + url + "), fallback UDP: " + e.getMessage());
+            return null;
+        }
+    }
+
     private byte[] queryUpstream(byte[] query, String serverIp) {
         DatagramSocket socket = null;
         try {

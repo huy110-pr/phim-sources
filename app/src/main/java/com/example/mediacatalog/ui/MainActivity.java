@@ -718,6 +718,8 @@ public class MainActivity extends AppCompatActivity {
             currentFetchCall = null;
         }
         parseExecutor.shutdownNow();
+        if (dbHelper != null) dbHelper.close();
+        if (continueWatchingHelper != null) continueWatchingHelper.close();
         super.onDestroy();
     }
 

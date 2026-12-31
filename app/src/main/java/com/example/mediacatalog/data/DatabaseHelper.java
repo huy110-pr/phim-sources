@@ -64,18 +64,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public List<BookmarkItem> getAllBookmarks() {
         List<BookmarkItem> bookmarks = new ArrayList<>();
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.query(TABLE_NAME, null, null, null, null, null, COLUMN_TIMESTAMP + " DESC");
-
-        if (cursor.moveToFirst()) {
-            do {
-                int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ID));
-                String title = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TITLE));
-                String link = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_LINK));
-                String timestamp = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TIMESTAMP));
-                bookmarks.add(new BookmarkItem(id, title, link, timestamp));
-            } while (cursor.moveToNext());
+        try (Cursor cursor = db.query(TABLE_NAME, null, null, null, null, null,
+                COLUMN_TIMESTAMP + " DESC")) {
+            if (cursor.moveToFirst()) {
+                do {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ID));
+                    String title = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TITLE));
+                    String link = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_LINK));
+                    String timestamp = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TIMESTAMP));
+                    bookmarks.add(new BookmarkItem(id, title, link, timestamp));
+                } while (cursor.moveToNext());
+            }
         }
-        cursor.close();
         return bookmarks;
     }
 
@@ -87,10 +87,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public boolean isBookmarked(String link) {
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.query(TABLE_NAME, null, COLUMN_LINK + "=?", new String[]{link}, null, null, null);
-        boolean exists = cursor.getCount() > 0;
-        cursor.close();
-        return exists;
+        try (Cursor cursor = db.query(TABLE_NAME, new String[]{COLUMN_ID},
+                COLUMN_LINK + "=?", new String[]{link}, null, null, null)) {
+            return cursor.getCount() > 0;
+        }
     }
 
     // Xóa bookmark theo link

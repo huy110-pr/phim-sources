@@ -38,6 +38,7 @@ import org.jsoup.select.Elements;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -131,7 +132,6 @@ public class UpdateCheckWorker extends Worker {
     public Result doWork() {
         Context context = getApplicationContext();
         CacheManager cacheManager = new CacheManager(context);
-        DatabaseHelper dbHelper = new DatabaseHelper(context);
 
         List<SourceModel> sources;
         try {
@@ -139,11 +139,21 @@ public class UpdateCheckWorker extends Worker {
         } catch (IOException e) {
             Log.w(TAG, "Không tải được sources.json: " + e.getMessage());
             return Result.retry();
+        } catch (Exception e) {
+            Log.e(TAG, "Lỗi parse sources.json: " + e.getMessage());
+            return Result.failure();
         }
 
         if (sources.isEmpty()) {
             cacheManager.markUpdateChecked();
             return Result.success();
+        }
+
+        Set<String> bookmarkedLinks = new HashSet<>();
+        try (DatabaseHelper dbHelper = new DatabaseHelper(context)) {
+            for (DatabaseHelper.BookmarkItem item : dbHelper.getAllBookmarks()) {
+                if (item.link != null) bookmarkedLinks.add(item.link);
+            }
         }
 
         Set<String> seenLinks = cacheManager.getSeenLinks();
@@ -186,7 +196,7 @@ public class UpdateCheckWorker extends Worker {
 
                         if (!isFirstBaseline
                                 && !seenLinks.contains(link)
-                                && !dbHelper.isBookmarked(link)
+                                && !bookmarkedLinks.contains(link)
                                 && newMovies.size() < MAX_NEW_PER_RUN) {
                             newMovies.add(title);
                         }

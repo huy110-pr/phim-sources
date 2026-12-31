@@ -48,6 +48,7 @@ public class SettingsActivity extends AppCompatActivity {
     private DatabaseHelper dbHelper;
     private SwitchCompat switchDarkMode;
     private SwitchCompat switchVpn;
+    private SwitchCompat switchDoh;
     private SwitchCompat switchAutoUpdate;
     private TextView tvVpnStatus;
     private TextView tvBlocklistCount;
@@ -103,6 +104,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         switchDarkMode = findViewById(R.id.switchDarkMode);
         switchVpn = findViewById(R.id.switchVpn);
+        switchDoh = findViewById(R.id.switchDoh);
         switchAutoUpdate = findViewById(R.id.switchAutoUpdate);
         tvVpnStatus = findViewById(R.id.tvVpnStatus);
         tvBlocklistCount = findViewById(R.id.tvBlocklistCount);
@@ -144,15 +146,18 @@ public class SettingsActivity extends AppCompatActivity {
             updateSwitchFromMode(newMode);
         });
 
-        // ============ DNS Provider ============
-        String savedProvider = getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE)
-                .getString(DnsVpnService.KEY_DNS_PROVIDER, DnsVpnService.DNS_PROVIDER_CLOUDFLARE);
+        // ============ DNS Provider & DoH ============
+        SharedPreferences vpnPrefs = getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE);
+        String savedProvider = vpnPrefs.getString(
+                DnsVpnService.KEY_DNS_PROVIDER, DnsVpnService.DNS_PROVIDER_CLOUDFLARE);
+        boolean savedDoh = vpnPrefs.getBoolean(DnsVpnService.KEY_DOH_ENABLED, true);
         isUpdatingUI = true;
         if (DnsVpnService.DNS_PROVIDER_ADGUARD.equals(savedProvider)) {
             radioDnsAdGuard.setChecked(true);
         } else {
             radioDnsCloudflare.setChecked(true);
         }
+        switchDoh.setChecked(savedDoh);
         isUpdatingUI = false;
 
         radioGroupDns.setOnCheckedChangeListener((group, checkedId) -> {
@@ -162,24 +167,19 @@ public class SettingsActivity extends AppCompatActivity {
                     : DnsVpnService.DNS_PROVIDER_CLOUDFLARE;
             getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE)
                     .edit().putString(DnsVpnService.KEY_DNS_PROVIDER, provider).apply();
-
-            if (DnsVpnService.isRunning()) {
-                Intent restart = new Intent(this, DnsVpnService.class);
-                restart.setAction(DnsVpnService.ACTION_RESTART);
-                try {
-                    ContextCompat.startForegroundService(this, restart);
-                    updateVpnStatus(true);
-                    Toast.makeText(this, "Đã chuyển sang " + getDnsLabel(),
-                            Toast.LENGTH_SHORT).show();
-                } catch (Exception e) {
-                    Toast.makeText(this, "Không thể khởi động lại VPN: " + e.getMessage(),
-                            Toast.LENGTH_SHORT).show();
-                }
-            } else {
-                Toast.makeText(this, "Đã lưu DNS: " + getDnsLabel(),
-                        Toast.LENGTH_SHORT).show();
-            }
+            restartVpnIfRunning("Đã chuyển sang " + getDnsLabel(), "Đã lưu DNS: " + getDnsLabel());
         });
+
+        switchDoh.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isUpdatingUI) return;
+            getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE)
+                    .edit().putBoolean(DnsVpnService.KEY_DOH_ENABLED, isChecked).apply();
+            restartVpnIfRunning(
+                    "Đã chuyển sang " + getDnsLabel(),
+                    isChecked ? "Đã bật mã hóa DNS (DoH)" : "Đã tắt DoH (dùng UDP 53)");
+        });
+
+        findViewById(R.id.rowOpenWarp).setOnClickListener(v -> openCloudflareWarpApp());
 
         refreshVpnStateFromSystem();
 
@@ -256,6 +256,7 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         ioExecutor.shutdownNow();
+        if (dbHelper != null) dbHelper.close();
         super.onDestroy();
     }
 
@@ -408,12 +409,55 @@ public class SettingsActivity extends AppCompatActivity {
     // ============================================================
     // VPN & DNS HELPERS
     // ============================================================
+    private void restartVpnIfRunning(String runningMsg, String idleMsg) {
+        if (DnsVpnService.isRunning()) {
+            Intent restart = new Intent(this, DnsVpnService.class);
+            restart.setAction(DnsVpnService.ACTION_RESTART);
+            try {
+                ContextCompat.startForegroundService(this, restart);
+                updateVpnStatus(true);
+                Toast.makeText(this, runningMsg, Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Không thể khởi động lại VPN: " + e.getMessage(),
+                        Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            Toast.makeText(this, idleMsg, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openCloudflareWarpApp() {
+        final String warpPkg = "com.cloudflare.onedotonedotonedotone";
+        Intent launch = getPackageManager().getLaunchIntentForPackage(warpPkg);
+        if (launch != null) {
+            try {
+                startActivity(launch);
+                return;
+            } catch (Exception ignored) {}
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("market://details?id=" + warpPkg)));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=" + warpPkg)));
+            } catch (Exception ex) {
+                Toast.makeText(this, "Không tìm thấy app Cloudflare 1.1.1.1 hoặc cửa hàng ứng dụng",
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
     private String getDnsLabel() {
-        String provider = getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE)
-                .getString(DnsVpnService.KEY_DNS_PROVIDER, DnsVpnService.DNS_PROVIDER_CLOUDFLARE);
-        return DnsVpnService.DNS_PROVIDER_ADGUARD.equals(provider)
-                ? "AdGuard DNS 94.140.14.14"
-                : "Cloudflare DNS 1.1.1.1";
+        SharedPreferences prefs = getSharedPreferences(DnsVpnService.PREFS_SETTINGS, MODE_PRIVATE);
+        String provider = prefs.getString(
+                DnsVpnService.KEY_DNS_PROVIDER, DnsVpnService.DNS_PROVIDER_CLOUDFLARE);
+        boolean doh = prefs.getBoolean(DnsVpnService.KEY_DOH_ENABLED, true);
+        if (DnsVpnService.DNS_PROVIDER_ADGUARD.equals(provider)) {
+            return doh ? "AdGuard DoH (mã hóa)" : "AdGuard DNS 94.140.14.14";
+        }
+        return doh ? "Cloudflare DoH (mã hóa)" : "Cloudflare DNS 1.1.1.1";
     }
 
     private void refreshVpnStateFromSystem() {

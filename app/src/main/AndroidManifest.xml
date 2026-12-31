@@ -10,6 +10,10 @@
         android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
         tools:targetApi="34" />
 
+    <queries>
+        <package android:name="com.cloudflare.onedotonedotonedotone" />
+    </queries>
+
     <application
         android:name=".MediaCatalogApp"
         android:allowBackup="true"

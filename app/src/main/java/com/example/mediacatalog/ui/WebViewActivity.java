@@ -924,6 +924,8 @@ public class WebViewActivity extends AppCompatActivity {
         webView = null;
         customView = null;
         customViewCallback = null;
+        if (dbHelper != null) dbHelper.close();
+        if (continueWatchingHelper != null) continueWatchingHelper.close();
         super.onDestroy();
     }
 }

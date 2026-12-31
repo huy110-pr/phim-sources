@@ -66,18 +66,18 @@ public class ContinueWatchingHelper extends SQLiteOpenHelper {
         String host = extractHost(link);
         if (cleanTitle.length() >= 5 && !cleanTitle.equals(link)
                 && !isGenericTitle(cleanTitle) && !host.isEmpty()) {
-            Cursor c = db.query(TABLE, new String[]{COL_ID, COL_LINK},
-                    COL_TITLE + "=?", new String[]{cleanTitle}, null, null, null);
             List<Integer> idsToDelete = new ArrayList<>();
-            if (c.moveToFirst()) {
-                do {
-                    String existingLink = c.getString(1);
-                    if (host.equalsIgnoreCase(extractHost(existingLink))) {
-                        idsToDelete.add(c.getInt(0));
-                    }
-                } while (c.moveToNext());
+            try (Cursor c = db.query(TABLE, new String[]{COL_ID, COL_LINK},
+                    COL_TITLE + "=?", new String[]{cleanTitle}, null, null, null)) {
+                if (c.moveToFirst()) {
+                    do {
+                        String existingLink = c.getString(1);
+                        if (host.equalsIgnoreCase(extractHost(existingLink))) {
+                            idsToDelete.add(c.getInt(0));
+                        }
+                    } while (c.moveToNext());
+                }
             }
-            c.close();
             for (Integer id : idsToDelete) {
                 db.delete(TABLE, COL_ID + "=?", new String[]{String.valueOf(id)});
             }
@@ -110,20 +110,20 @@ public class ContinueWatchingHelper extends SQLiteOpenHelper {
         long cutoff = System.currentTimeMillis() - MAX_AGE_MS;
         db.delete(TABLE, COL_TIME + " < ?", new String[]{String.valueOf(cutoff)});
 
-        Cursor c = db.query(TABLE, null, null, null, null, null,
-                COL_TIME + " DESC");
-        if (c.moveToFirst()) {
-            do {
-                list.add(new Item(
-                        c.getInt(c.getColumnIndexOrThrow(COL_ID)),
-                        c.getString(c.getColumnIndexOrThrow(COL_TITLE)),
-                        c.getString(c.getColumnIndexOrThrow(COL_LINK)),
-                        c.getString(c.getColumnIndexOrThrow(COL_EPISODE)),
-                        c.getLong(c.getColumnIndexOrThrow(COL_TIME))
-                ));
-            } while (c.moveToNext());
+        try (Cursor c = db.query(TABLE, null, null, null, null, null,
+                COL_TIME + " DESC")) {
+            if (c.moveToFirst()) {
+                do {
+                    list.add(new Item(
+                            c.getInt(c.getColumnIndexOrThrow(COL_ID)),
+                            c.getString(c.getColumnIndexOrThrow(COL_TITLE)),
+                            c.getString(c.getColumnIndexOrThrow(COL_LINK)),
+                            c.getString(c.getColumnIndexOrThrow(COL_EPISODE)),
+                            c.getLong(c.getColumnIndexOrThrow(COL_TIME))
+                    ));
+                } while (c.moveToNext());
+            }
         }
-        c.close();
         return list;
     }
 

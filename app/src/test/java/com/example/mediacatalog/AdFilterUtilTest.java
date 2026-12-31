@@ -4,6 +4,10 @@ import com.example.mediacatalog.util.AdFilterUtil;
 
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -57,5 +61,21 @@ public class AdFilterUtilTest {
         assertTrue(script.contains("doubleclick.net"));
         assertTrue(script.contains("188bet"));
         assertTrue(script.contains("isBlockedHost"));
+        assertTrue(script.contains("MutationObserver"));
+    }
+
+    @Test
+    public void supportsCustomBlockedHostsAndNormalization() {
+        assertEquals("ads.example.com", AdFilterUtil.normalizeHost("https://www.ads.example.com/banner.js"));
+        assertEquals("tracker.test", AdFilterUtil.normalizeHost("TRACKER.TEST./path"));
+        try {
+            AdFilterUtil.setCustomHostsForTest(Arrays.asList("https://www.my-ad-site.com/x"));
+            assertTrue(AdFilterUtil.isBlockedHost("my-ad-site.com"));
+            assertTrue(AdFilterUtil.isBlockedHost("sub.my-ad-site.com"));
+            assertTrue(AdFilterUtil.buildWebViewAdBlockScript().contains("my-ad-site.com"));
+        } finally {
+            AdFilterUtil.setCustomHostsForTest(Collections.emptyList());
+        }
+        assertFalse(AdFilterUtil.isBlockedHost("my-ad-site.com"));
     }
 }

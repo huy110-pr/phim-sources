@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground">
+    android:background="@color/screen_bg">
 
     <LinearLayout
         android:id="@+id/mainContent"
@@ -11,29 +11,29 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Thanh tiêu đề -->
+        <!-- Thanh tiêu đề gradient -->
         <LinearLayout
             android:id="@+id/toolbarLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/primary"
+            android:background="@drawable/bg_header_gradient"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="4dp"
-            android:paddingEnd="6dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:minHeight="56dp">
 
             <ImageButton
                 android:id="@+id/btnBack"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_arrow_back"
                 android:padding="10dp"
                 android:contentDescription="Quay lại"
-                app:tint="@android:color/white" />
+                app:tint="@color/white" />
 
             <TextView
                 android:id="@+id/tvTitle"
@@ -41,9 +41,15 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:paddingVertical="6dp"
+                android:paddingHorizontal="6dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_vertical"
                 android:text="Đang xem link"
-                android:textColor="@android:color/white"
+                android:textColor="@color/white"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -54,14 +60,13 @@
                 android:id="@+id/btnTabCounter"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true">
 
                 <View
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:layout_gravity="center"
                     android:background="@drawable/bg_tab_counter" />
 
@@ -71,10 +76,20 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:text="1"
-                    android:textColor="@android:color/white"
-                    android:textSize="13sp"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
             </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/btnMore"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_more_vert"
+                android:padding="8dp"
+                android:contentDescription="Tùy chọn"
+                app:tint="@color/white" />
 
         </LinearLayout>
 
@@ -83,13 +98,13 @@
             android:id="@+id/progressBar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
+            android:layout_height="3dp"
             android:max="100"
             android:progress="0"
-            android:progressTint="#FF9800"
+            android:progressDrawable="@drawable/progress_webview"
             android:visibility="gone" />
 
-        <!-- ✅ WebView + kéo để làm mới (ĐÃ FIX) -->
+        <!-- WebView + kéo để làm mới -->
         <com.example.mediacatalog.ui.FixedSwipeRefreshLayout
             android:id="@+id/swipeRefreshLayout"
             android:layout_width="match_parent"
@@ -103,69 +118,75 @@
 
         </com.example.mediacatalog.ui.FixedSwipeRefreshLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider_subtle" />
+
         <!-- Thanh điều hướng dưới -->
         <LinearLayout
             android:id="@+id/bottomNavBar"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:background="?attr/colorSurface"
-            android:elevation="8dp"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content"
+            android:minHeight="54dp"
+            android:background="@color/card_surface"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
             <ImageButton
                 android:id="@+id/btnNavBack"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_arrow_back"
-                android:padding="14dp"
+                android:padding="15dp"
                 android:contentDescription="Trang trước"
-                app:tint="?android:attr/textColorSecondary" />
+                app:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/btnNavForward"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_arrow_forward"
-                android:padding="14dp"
+                android:padding="15dp"
                 android:contentDescription="Trang sau"
-                app:tint="?android:attr/textColorSecondary" />
+                app:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/btnReload"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_refresh"
-                android:padding="13dp"
+                android:padding="14dp"
                 android:contentDescription="Tải lại"
-                app:tint="?android:attr/textColorSecondary" />
+                app:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/btnBookmarkToggle"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_star_border"
-                android:padding="12dp"
+                android:padding="13dp"
                 android:contentDescription="Lưu trang"
-                app:tint="#FF9800" />
+                app:tint="@color/accent" />
 
             <ImageButton
                 android:id="@+id/btnShare"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_share"
-                android:padding="13dp"
+                android:padding="14dp"
                 android:contentDescription="Chia sẻ"
-                app:tint="?android:attr/textColorSecondary" />
+                app:tint="@color/text_secondary" />
 
         </LinearLayout>
 
@@ -184,17 +205,24 @@
         android:id="@+id/errorLayout"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="?android:attr/colorBackground"
+        android:background="@color/screen_bg"
         android:orientation="vertical"
         android:gravity="center"
         android:padding="32dp"
         android:visibility="gone">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="📡"
-            android:textSize="56sp" />
+        <FrameLayout
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:background="@drawable/bg_empty_circle">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="📡"
+                android:textSize="36sp" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/tvErrorMessage"
@@ -202,18 +230,22 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="Không thể tải trang. Vui lòng kiểm tra kết nối mạng."
-            android:textSize="16sp"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="15sp"
+            android:textColor="@color/text_primary"
+            android:lineSpacingExtra="3dp"
             android:gravity="center" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRetry"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="46dp"
             android:layout_marginTop="20dp"
             android:text="Thử lại"
-            android:backgroundTint="@color/primary"
-            android:textColor="@android:color/white" />
+            android:textAllCaps="false"
+            android:textStyle="bold"
+            app:backgroundTint="@color/primary"
+            app:cornerRadius="12dp"
+            android:textColor="@color/white" />
 
     </LinearLayout>
 

@@ -71,14 +71,15 @@ public class DnsVpnService extends VpnService implements Runnable {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            stopVpn();
+            stopVpn(true);
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }
 
         if (intent != null && ACTION_RESTART.equals(intent.getAction())) {
-            stopVpn();
+            // Không phát trạng thái tắt tạm thời khi chỉ khởi động lại để đổi DNS
+            stopVpn(false);
         } else if (isLoopRunning) {
             Log.d(TAG, "VPN đã đang chạy");
             return START_STICKY;
@@ -88,7 +89,7 @@ public class DnsVpnService extends VpnService implements Runnable {
         Log.d(TAG, "Bắt đầu VPN service (" + activeDnsLabel + ")");
         createNotificationChannel();
         int fgType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 : 0;
         ServiceCompat.startForeground(this, NOTIFICATION_ID, createNotification(), fgType);
 
@@ -155,7 +156,9 @@ public class DnsVpnService extends VpnService implements Runnable {
         } catch (Exception e) {
             Log.e(TAG, "Lỗi VPN: " + e.getMessage(), e);
         } finally {
-            cleanup();
+            if (isLoopRunning) {
+                cleanup(true);
+            }
         }
     }
 
@@ -356,7 +359,7 @@ public class DnsVpnService extends VpnService implements Runnable {
         return (int) (~sum & 0xFFFF);
     }
 
-    private void stopVpn() {
+    private void stopVpn(boolean notifyState) {
         isLoopRunning = false;
         if (vpnThread != null) {
             vpnThread.interrupt();
@@ -371,10 +374,10 @@ public class DnsVpnService extends VpnService implements Runnable {
             dnsExecutor.shutdownNow();
             dnsExecutor = null;
         }
-        cleanup();
+        cleanup(notifyState);
     }
 
-    private void cleanup() {
+    private void cleanup(boolean notifyState) {
         isLoopRunning = false;
         try {
             if (vpnInterface != null) {
@@ -384,7 +387,9 @@ public class DnsVpnService extends VpnService implements Runnable {
         } catch (IOException e) {
             Log.e(TAG, "Cleanup error: " + e.getMessage());
         }
-        setVpnState(false);
+        if (notifyState) {
+            setVpnState(false);
+        }
     }
 
     private void setVpnState(boolean active) {
@@ -432,7 +437,7 @@ public class DnsVpnService extends VpnService implements Runnable {
     @Override
     public void onRevoke() {
         Log.d(TAG, "VPN bị hệ thống thu hồi");
-        stopVpn();
+        stopVpn(true);
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         stopSelf();
         super.onRevoke();
@@ -441,7 +446,7 @@ public class DnsVpnService extends VpnService implements Runnable {
     @Override
     public void onDestroy() {
         Log.d(TAG, "VPN service destroy");
-        stopVpn();
+        stopVpn(true);
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

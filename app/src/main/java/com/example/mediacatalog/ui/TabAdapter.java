@@ -11,12 +11,15 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mediacatalog.R;
 import com.example.mediacatalog.model.WebTab;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class TabAdapter extends RecyclerView.Adapter<TabAdapter.ViewHolder> {
 
@@ -87,9 +90,41 @@ public class TabAdapter extends RecyclerView.Adapter<TabAdapter.ViewHolder> {
     }
 
     public void updateData(List<WebTab> newTabs, String activeId) {
-        this.tabs = newTabs;
+        final List<WebTab> oldList = this.tabs;
+        final String oldActiveId = this.activeTabId;
+        final List<WebTab> updated = newTabs != null
+                ? new ArrayList<>(newTabs)
+                : new ArrayList<>();
+        DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldList.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return updated.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return Objects.equals(oldList.get(oldPos).getId(), updated.get(newPos).getId());
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                WebTab a = oldList.get(oldPos);
+                WebTab b = updated.get(newPos);
+                boolean oldActive = Objects.equals(a.getId(), oldActiveId);
+                boolean newActive = Objects.equals(b.getId(), activeId);
+                return oldActive == newActive
+                        && Objects.equals(a.getTitle(), b.getTitle())
+                        && Objects.equals(a.getUrl(), b.getUrl());
+            }
+        });
+        this.tabs = updated;
         this.activeTabId = activeId;
-        notifyDataSetChanged();
+        result.dispatchUpdatesTo(this);
     }
 
     private String extractDomain(String url) {

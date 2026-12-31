@@ -7,6 +7,7 @@ import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mediacatalog.R;
@@ -14,6 +15,7 @@ import com.example.mediacatalog.data.ContinueWatchingHelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 public class ContinueWatchingAdapter
@@ -73,8 +75,38 @@ public class ContinueWatchingAdapter
     }
 
     public void updateData(List<ContinueWatchingHelper.Item> newItems) {
-        this.items = newItems;
-        notifyDataSetChanged();
+        final List<ContinueWatchingHelper.Item> oldList = this.items;
+        final List<ContinueWatchingHelper.Item> updated = newItems != null
+                ? new ArrayList<>(newItems)
+                : new ArrayList<>();
+        DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldList.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return updated.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return oldList.get(oldPos).id == updated.get(newPos).id;
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                ContinueWatchingHelper.Item a = oldList.get(oldPos);
+                ContinueWatchingHelper.Item b = updated.get(newPos);
+                return Objects.equals(a.title, b.title)
+                        && Objects.equals(a.link, b.link)
+                        && Objects.equals(a.episode, b.episode)
+                        && a.lastWatched == b.lastWatched;
+            }
+        });
+        this.items = updated;
+        result.dispatchUpdatesTo(this);
     }
 
     /** Format: "2 phút trước", "1 giờ trước", "3 ngày trước" */

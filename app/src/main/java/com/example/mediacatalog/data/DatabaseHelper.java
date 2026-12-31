@@ -11,7 +11,7 @@ import java.util.List;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bookmarks.db";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
     private static final String TABLE_NAME = "bookmarks";
     private static final String COLUMN_ID = "id";
     private static final String COLUMN_TITLE = "title";
@@ -27,23 +27,30 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         String createTable = "CREATE TABLE " + TABLE_NAME + " (" +
                 COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 COLUMN_TITLE + " TEXT, " +
-                COLUMN_LINK + " TEXT, " +
+                COLUMN_LINK + " TEXT UNIQUE, " +
                 COLUMN_TIMESTAMP + " DATETIME DEFAULT CURRENT_TIMESTAMP)";
         db.execSQL(createTable);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_NAME);
-        onCreate(db);
+        if (oldVersion < 2) {
+            // Giữ nguyên bookmark cũ, chỉ xóa bản trùng link trước khi tạo unique index
+            db.execSQL("DELETE FROM " + TABLE_NAME + " WHERE " + COLUMN_ID + " NOT IN (" +
+                    "SELECT MIN(" + COLUMN_ID + ") FROM " + TABLE_NAME +
+                    " GROUP BY " + COLUMN_LINK + ")");
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarks_link ON " +
+                    TABLE_NAME + "(" + COLUMN_LINK + ")");
+        }
     }
 
     public boolean addBookmark(String title, String link) {
+        if (link == null || link.trim().isEmpty()) return false;
         SQLiteDatabase db = this.getWritableDatabase();
         ContentValues values = new ContentValues();
-        values.put(COLUMN_TITLE, title);
-        values.put(COLUMN_LINK, link);
-        long result = db.insert(TABLE_NAME, null, values);
+        values.put(COLUMN_TITLE, title != null && !title.trim().isEmpty() ? title.trim() : link.trim());
+        values.put(COLUMN_LINK, link.trim());
+        long result = db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE);
         return result != -1;
     }
 

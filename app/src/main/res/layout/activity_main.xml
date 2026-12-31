@@ -4,21 +4,20 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?android:attr/colorBackground">
+    android:background="@color/screen_bg">
 
-    <!-- ============ THANH APP BAR ============ -->
+    <!-- ============ THANH APP BAR GRADIENT ============ -->
     <LinearLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:background="@color/primary"
-        android:elevation="4dp"
+        android:background="@drawable/bg_header_gradient"
         android:gravity="center_vertical"
-        android:paddingStart="16dp"
-        android:paddingEnd="8dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="14dp"
         android:paddingTop="14dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="16dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -30,38 +29,40 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="MediaCatalog"
-                android:textColor="@android:color/white"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:textColor="@color/white"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:letterSpacing="-0.02" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Trình duyệt phim cá nhân"
-                android:textColor="#D6EAFB"
+                android:textColor="@color/header_subtitle"
                 android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnSources"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_header_icon_btn"
             android:src="@drawable/ic_movie"
             android:padding="10dp"
             android:contentDescription="Kho phim"
-            app:tint="@android:color/white" />
+            app:tint="@color/white" />
 
         <ImageButton
             android:id="@+id/btnSettings"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_header_icon_btn"
             android:src="@drawable/ic_settings"
             android:padding="10dp"
             android:contentDescription="Cài đặt"
-            app:tint="@android:color/white" />
+            app:tint="@color/white" />
 
     </LinearLayout>
 
@@ -69,13 +70,21 @@
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayout"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
+        android:layout_height="46dp"
+        android:background="@color/card_surface"
         app:tabMode="fixed"
         app:tabGravity="fill"
         app:tabIndicatorColor="@color/primary"
+        app:tabIndicatorHeight="3dp"
+        app:tabIndicatorFullWidth="false"
         app:tabSelectedTextColor="@color/primary"
-        app:tabTextColor="?android:attr/textColorSecondary" />
+        app:tabTextColor="@color/text_secondary"
+        app:tabRippleColor="@color/primary_soft" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider_subtle" />
 
     <!-- ============ NGUỒN PHIM NHANH (TỪ sources.json) ============ -->
     <HorizontalScrollView
@@ -86,7 +95,7 @@
         android:clipToPadding="false"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:paddingTop="8dp"
+        android:paddingTop="10dp"
         android:paddingBottom="2dp"
         android:visibility="gone">
 
@@ -105,7 +114,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:visibility="gone"
-        android:paddingTop="12dp">
+        android:paddingTop="14dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -113,30 +122,30 @@
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingStart="16dp"
-            android:paddingEnd="16dp">
+            android:paddingEnd="12dp">
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="⏯️ Đang xem dở"
-                android:textColor="@color/primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.05" />
+                android:text="Đang xem dở"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvClearContinueWatching"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="4dp"
                 android:text="Xóa hết"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="11sp"
+                android:textColor="@color/danger"
+                android:textSize="12sp"
+                android:textStyle="bold"
                 android:clickable="true"
                 android:focusable="true" />
         </LinearLayout>
@@ -147,8 +156,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:clipToPadding="false"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="12dp"
             android:orientation="horizontal"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
@@ -164,22 +173,23 @@
         <!-- Khung nhập link -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:layout_marginStart="16dp"
             android:layout_marginEnd="16dp"
             android:layout_marginTop="14dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="@drawable/bg_input_pill"
+            android:elevation="1dp"
             android:paddingStart="14dp"
-            android:paddingEnd="4dp">
+            android:paddingEnd="6dp">
 
             <ImageView
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_link"
                 android:contentDescription="Link"
-                app:tint="?android:attr/textColorSecondary" />
+                app:tint="@color/primary" />
 
             <AutoCompleteTextView
                 android:id="@+id/edtUrl"
@@ -187,24 +197,26 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:layout_marginEnd="6dp"
                 android:background="@null"
                 android:hint="Nhập link trang cần lấy"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textColorHint="?android:attr/textColorHint"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
                 android:textSize="14sp"
                 android:completionThreshold="1"
                 android:inputType="textUri"
+                android:imeOptions="actionGo"
                 android:singleLine="true" />
 
             <ImageButton
                 android:id="@+id/btnFetch"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_primary_action_btn"
                 android:src="@drawable/ic_arrow_forward"
-                android:padding="8dp"
+                android:padding="10dp"
                 android:contentDescription="Lấy dữ liệu"
-                app:tint="@color/primary" />
+                app:tint="@color/white" />
 
         </LinearLayout>
 
@@ -219,14 +231,14 @@
             android:gravity="center_vertical"
             android:background="@drawable/bg_input_pill"
             android:paddingStart="14dp"
-            android:paddingEnd="14dp">
+            android:paddingEnd="6dp">
 
             <ImageView
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_search"
                 android:contentDescription="Tìm kiếm"
-                app:tint="?android:attr/textColorSecondary" />
+                app:tint="@color/text_hint" />
 
             <EditText
                 android:id="@+id/edtSearch"
@@ -236,18 +248,20 @@
                 android:layout_marginStart="10dp"
                 android:background="@null"
                 android:hint="Tìm trong danh sách vừa lấy"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textColorHint="?android:attr/textColorHint"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
                 android:textSize="14sp"
+                android:inputType="text"
+                android:imeOptions="actionSearch"
                 android:singleLine="true" />
 
             <ImageButton
                 android:id="@+id/btnSearch"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_search"
-                android:padding="8dp"
+                android:padding="9dp"
                 android:contentDescription="Tìm kiếm"
                 app:tint="@color/primary" />
 
@@ -262,39 +276,45 @@
             android:layout_marginTop="12dp"
             android:orientation="horizontal">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBookmarks"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:text="Đã lưu"
                 android:textAllCaps="false"
-                android:textSize="14sp"
-                android:textColor="@color/primary"
-                android:backgroundTint="#E6F1FB"
-                android:drawableStart="@drawable/ic_bookmark"
-                android:drawableTint="@color/primary"
-                android:drawablePadding="8dp"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp" />
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/primary_on_soft"
+                app:backgroundTint="@color/primary_soft"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_bookmark"
+                app:iconTint="@color/primary_on_soft"
+                app:iconSize="18dp"
+                app:iconGravity="textStart" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAutoUpdate"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:text="Tự động cập nhật"
+                android:text="Kiểm tra mới"
                 android:textAllCaps="false"
-                android:textSize="14sp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:backgroundTint="?attr/colorSurface"
-                android:drawableStart="@drawable/ic_refresh"
-                android:drawableTint="?android:attr/textColorSecondary"
-                android:drawablePadding="8dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp" />
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary"
+                app:backgroundTint="@color/card_surface"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_refresh"
+                app:iconTint="@color/primary"
+                app:iconSize="18dp"
+                app:iconGravity="textStart" />
 
         </LinearLayout>
 
@@ -303,7 +323,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="10dp">
 
             <ListView
                 android:id="@+id/listView"
@@ -312,7 +332,8 @@
                 android:divider="@null"
                 android:dividerHeight="0dp"
                 android:clipToPadding="false"
-                android:paddingBottom="12dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="16dp"
                 android:listSelector="@android:color/transparent" />
 
             <LinearLayout
@@ -325,8 +346,8 @@
                 android:visibility="gone">
 
                 <ProgressBar
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:indeterminateTint="@color/primary" />
 
                 <TextView
@@ -334,7 +355,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Đang tải dữ liệu..."
-                    android:textColor="?android:attr/textColorSecondary"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -348,33 +369,43 @@
                 android:padding="32dp"
                 android:visibility="visible">
 
-                <ImageView
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:src="@drawable/ic_movie"
-                    android:contentDescription="Trống"
-                    app:tint="#CFCFCF" />
+                <FrameLayout
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:background="@drawable/bg_empty_circle">
+
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_movie"
+                        android:contentDescription="Trống"
+                        app:tint="@color/primary" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/tvEmptyMessage"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Nhập link ở trên và bấm nút để bắt đầu"
-                    android:textColor="?android:attr/textColorSecondary"
+                    android:layout_marginTop="14dp"
+                    android:text="Nhập link ở trên và bấm mũi tên để bắt đầu"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp"
+                    android:lineSpacingExtra="3dp"
                     android:gravity="center" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnOpenInBrowser"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="14dp"
                     android:text="Mở trực tiếp bằng trình duyệt"
                     android:textAllCaps="false"
                     android:textSize="13sp"
-                    android:backgroundTint="@color/primary"
-                    android:textColor="@android:color/white"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/primary"
+                    android:textColor="@color/white"
+                    app:cornerRadius="12dp"
                     android:visibility="gone" />
             </LinearLayout>
 

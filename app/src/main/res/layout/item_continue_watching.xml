@@ -2,16 +2,19 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="180dp"
+    android:layout_width="174dp"
     android:layout_height="wrap_content"
-    android:layout_marginStart="8dp"
-    android:layout_marginEnd="4dp"
+    android:layout_marginStart="6dp"
+    android:layout_marginEnd="6dp"
+    android:layout_marginBottom="2dp"
     android:foreground="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="2dp"
-    app:cardBackgroundColor="?attr/colorSurface">
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="@color/stroke_subtle"
+    app:cardBackgroundColor="@color/card_surface">
 
     <RelativeLayout
         android:layout_width="match_parent"
@@ -27,9 +30,9 @@
             android:layout_alignParentTop="true"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            android:padding="4dp"
+            android:padding="6dp"
             android:contentDescription="Xóa"
-            app:tint="?android:attr/textColorSecondary" />
+            app:tint="@color/text_hint" />
 
         <!-- Icon play -->
         <FrameLayout
@@ -45,7 +48,7 @@
                 android:layout_gravity="center"
                 android:src="@drawable/ic_play"
                 android:contentDescription="Play"
-                app:tint="#FFFFFF" />
+                app:tint="@color/white" />
         </FrameLayout>
 
         <!-- Tên phim -->
@@ -54,25 +57,32 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_below="@id/iconContainer"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:text="Tên phim"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold"
+            android:lineSpacingExtra="1dp"
             android:maxLines="2"
             android:ellipsize="end"
             android:minLines="2" />
 
-        <!-- Tập -->
+        <!-- Tập (badge nhỏ gọn) -->
         <TextView
             android:id="@+id/tvEpisode"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_below="@id/tvTitle"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_episode_pill"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
             android:text="Tập 5"
-            android:textColor="@color/primary"
+            android:textColor="@color/primary_on_soft"
             android:textSize="11sp"
+            android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -82,10 +92,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_below="@id/tvEpisode"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="6dp"
             android:text="2 phút trước"
-            android:textColor="?android:attr/textColorSecondary"
-            android:textSize="10sp" />
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
 
     </RelativeLayout>
 </com.google.android.material.card.MaterialCardView>

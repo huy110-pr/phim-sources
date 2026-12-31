@@ -6,12 +6,15 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mediacatalog.R;
 import com.example.mediacatalog.data.SourceModel;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class SourceAdapter extends RecyclerView.Adapter<SourceAdapter.ViewHolder> {
 
@@ -54,8 +57,42 @@ public class SourceAdapter extends RecyclerView.Adapter<SourceAdapter.ViewHolder
     }
 
     public void updateData(List<SourceModel> newSources) {
-        this.sources = newSources;
-        notifyDataSetChanged();
+        final List<SourceModel> oldList = this.sources;
+        final List<SourceModel> updated = newSources != null
+                ? new ArrayList<>(newSources)
+                : new ArrayList<>();
+        DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldList.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return updated.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                SourceModel a = oldList.get(oldPos);
+                SourceModel b = updated.get(newPos);
+                String idA = a.getId() != null ? a.getId() : a.getUrl();
+                String idB = b.getId() != null ? b.getId() : b.getUrl();
+                return Objects.equals(idA, idB);
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                SourceModel a = oldList.get(oldPos);
+                SourceModel b = updated.get(newPos);
+                return Objects.equals(a.getName(), b.getName())
+                        && Objects.equals(a.getUrl(), b.getUrl())
+                        && Objects.equals(a.getDescription(), b.getDescription())
+                        && Objects.equals(a.getIcon(), b.getIcon());
+            }
+        });
+        this.sources = updated;
+        result.dispatchUpdatesTo(this);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

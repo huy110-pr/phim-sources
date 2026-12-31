@@ -1,6 +1,18 @@
 package com.example.mediacatalog.util;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import okhttp3.HttpUrl;
@@ -53,7 +65,99 @@ public class AdFilterUtil {
                     ")(?![\\p{L}\\p{M}\\p{N}])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    private static final String PREFS_SETTINGS = "app_settings";
+    private static final String KEY_CUSTOM_BLOCKLIST = "custom_ad_blocklist";
+    private static volatile Set<String> customBlockedHosts = Collections.emptySet();
+
     private AdFilterUtil() {
+    }
+
+    /** Nạp danh sách domain chặn cá nhân từ SharedPreferences (gọi khi mở app). */
+    public static void loadCustomHosts(Context context) {
+        if (context == null) return;
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE);
+        String json = prefs.getString(KEY_CUSTOM_BLOCKLIST, null);
+        Set<String> loaded = new LinkedHashSet<>();
+        if (json != null && !json.isEmpty()) {
+            try {
+                JSONArray array = new JSONArray(json);
+                for (int i = 0; i < array.length(); i++) {
+                    String host = normalizeHost(array.optString(i, ""));
+                    if (!host.isEmpty()) loaded.add(host);
+                }
+            } catch (JSONException ignored) {}
+        }
+        customBlockedHosts = Collections.unmodifiableSet(loaded);
+    }
+
+    public static List<String> getCustomHosts() {
+        return new ArrayList<>(customBlockedHosts);
+    }
+
+    public static boolean addCustomHost(Context context, String rawInput) {
+        String host = normalizeHost(rawInput);
+        if (host.isEmpty() || !host.contains(".")) return false;
+        Set<String> updated = new LinkedHashSet<>(customBlockedHosts);
+        if (!updated.add(host)) return false;
+        saveCustomHosts(context, updated);
+        return true;
+    }
+
+    public static void removeCustomHost(Context context, String host) {
+        if (host == null) return;
+        Set<String> updated = new LinkedHashSet<>(customBlockedHosts);
+        if (updated.remove(normalizeHost(host))) {
+            saveCustomHosts(context, updated);
+        }
+    }
+
+    /** Dùng cho unit test để nạp danh sách chặn tùy chỉnh trực tiếp trong bộ nhớ. */
+    public static void setCustomHostsForTest(List<String> hosts) {
+        Set<String> set = new LinkedHashSet<>();
+        if (hosts != null) {
+            for (String h : hosts) {
+                String normalized = normalizeHost(h);
+                if (!normalized.isEmpty()) set.add(normalized);
+            }
+        }
+        customBlockedHosts = Collections.unmodifiableSet(set);
+    }
+
+    public static String normalizeHost(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) return "";
+        if (s.contains("://")) {
+            try {
+                String h = URI.create(s).getHost();
+                if (h != null) s = h.toLowerCase(Locale.ROOT);
+            } catch (Exception e) {
+                return "";
+            }
+        } else {
+            int slash = s.indexOf('/');
+            if (slash >= 0) s = s.substring(0, slash);
+        }
+        while (s.endsWith(".")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        s = s.replaceFirst("^www\\.", "");
+        return s.contains(" ") ? "" : s;
+    }
+
+    private static void saveCustomHosts(Context context, Set<String> hosts) {
+        customBlockedHosts = Collections.unmodifiableSet(new LinkedHashSet<>(hosts));
+        if (context == null) return;
+        JSONArray array = new JSONArray();
+        for (String h : hosts) {
+            array.put(h);
+        }
+        context.getApplicationContext()
+                .getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_CUSTOM_BLOCKLIST, array.toString())
+                .apply();
     }
 
     /** Trả về true nếu link/title bị coi là quảng cáo hoặc cá độ, cần bỏ qua. */
@@ -95,6 +199,9 @@ public class AdFilterUtil {
         for (String adHost : AD_HOSTS) {
             if (isSameOrSubdomain(host, adHost)) return true;
         }
+        for (String customHost : customBlockedHosts) {
+            if (isSameOrSubdomain(host, customHost)) return true;
+        }
         for (String label : host.split("\\.")) {
             for (String brand : GAMBLING_BRANDS) {
                 if (label.startsWith(brand)) return true;
@@ -109,7 +216,10 @@ public class AdFilterUtil {
 
     /** Script JS ẩn phần tử/iframe quảng cáo sinh trực tiếp từ danh sách tập trung. */
     public static String buildWebViewAdBlockScript() {
-        String adHostsJs = toJsArray(AD_HOSTS);
+        List<String> combinedHosts = new ArrayList<>();
+        Collections.addAll(combinedHosts, AD_HOSTS);
+        combinedHosts.addAll(customBlockedHosts);
+        String adHostsJs = toJsArray(combinedHosts.toArray(new String[0]));
         String gamblingJs = toJsArray(GAMBLING_BRANDS);
         String tokensJs = toJsArray(JS_AD_TOKENS);
 
@@ -142,23 +252,55 @@ public class AdFilterUtil {
                 "    } catch(e) {}" +
                 "    return false;" +
                 "  }" +
-                "  var all = document.querySelectorAll('*');" +
-                "  for (var i = 0; i < all.length; i++) {" +
-                "    var el = all[i];" +
+                "  function hideAdsIn(root) {" +
+                "    if (!root || !root.querySelectorAll) return;" +
+                "    if (root.nodeType === 1) hideElement(root);" +
+                "    var all = root.querySelectorAll('*');" +
+                "    for (var i = 0; i < all.length; i++) hideElement(all[i]);" +
+                "    var iframes = root.querySelectorAll('iframe');" +
+                "    for (var m = 0; m < iframes.length; m++) {" +
+                "      var src = iframes[m].src || '';" +
+                "      if (src && isBlockedHost(src)) {" +
+                "        iframes[m].style.setProperty('display', 'none', 'important');" +
+                "      }" +
+                "    }" +
+                "  }" +
+                "  function hideElement(el) {" +
                 "    var tag = el.tagName ? el.tagName.toLowerCase() : '';" +
-                "    if (tag === 'html' || tag === 'body' || tag === 'head' || tag === 'script' || tag === 'style') continue;" +
-                "    if (el.children && el.children.length > 6) continue;" +
+                "    if (tag === 'html' || tag === 'body' || tag === 'head' || tag === 'script' || tag === 'style') return;" +
+                "    if (tag === 'iframe') {" +
+                "      var isrc = el.src || '';" +
+                "      if (isrc && isBlockedHost(isrc)) el.style.setProperty('display', 'none', 'important');" +
+                "      return;" +
+                "    }" +
+                "    if (el.children && el.children.length > 6) return;" +
                 "    var cls = (typeof el.className === 'string') ? el.className : '';" +
                 "    if (hasAdToken(el.id) || hasAdToken(cls)) {" +
                 "      el.style.setProperty('display', 'none', 'important');" +
                 "    }" +
                 "  }" +
-                "  var iframes = document.querySelectorAll('iframe');" +
-                "  for (var m = 0; m < iframes.length; m++) {" +
-                "    var src = iframes[m].src || '';" +
-                "    if (src && isBlockedHost(src)) {" +
-                "      iframes[m].style.setProperty('display', 'none', 'important');" +
-                "    }" +
+                "  hideAdsIn(document);" +
+                "  if (!window.__mcAdObserver && window.MutationObserver && document.documentElement) {" +
+                "    var pendingNodes = [];" +
+                "    var timer = null;" +
+                "    var observer = new MutationObserver(function(mutations) {" +
+                "      for (var i = 0; i < mutations.length; i++) {" +
+                "        var added = mutations[i].addedNodes;" +
+                "        for (var j = 0; j < added.length; j++) {" +
+                "          if (added[j].nodeType === 1) pendingNodes.push(added[j]);" +
+                "        }" +
+                "      }" +
+                "      if (!timer && pendingNodes.length > 0) {" +
+                "        timer = setTimeout(function() {" +
+                "          var batch = pendingNodes.slice(0, 120);" +
+                "          pendingNodes = [];" +
+                "          timer = null;" +
+                "          for (var k = 0; k < batch.length; k++) hideAdsIn(batch[k]);" +
+                "        }, 120);" +
+                "      }" +
+                "    });" +
+                "    observer.observe(document.documentElement, { childList: true, subtree: true });" +
+                "    window.__mcAdObserver = observer;" +
                 "  }" +
                 "} catch(e) {}" +
                 "})();";

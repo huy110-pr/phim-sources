@@ -1,12 +1,22 @@
 package com.example.mediacatalog.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.text.InputType;
+import android.util.Rational;
+import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -19,8 +29,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -39,6 +51,7 @@ import com.example.mediacatalog.data.DatabaseHelper;
 import com.example.mediacatalog.model.WebTab;
 import com.example.mediacatalog.util.AdFilterUtil;
 import com.example.mediacatalog.util.EdgeToEdgeHelper;
+import com.example.mediacatalog.util.EpisodeParser;
 import com.example.mediacatalog.util.SettingsManager;
 
 import java.io.ByteArrayInputStream;
@@ -46,20 +59,25 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class WebViewActivity extends AppCompatActivity {
 
-    private static final Pattern EPISODE_PATTERN = Pattern.compile(
-            "(Tập|tập|Tap|Ep|EP|Episode|Phần)\\s*\\d+",
-            Pattern.CASE_INSENSITIVE);
+    private static final String MOBILE_UA =
+            "Mozilla/5.0 (Linux; Android 13; SM-G998B) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+    private static final String DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
     // ============ UI ============
     private WebView webView;
     private ImageButton btnBack;
+    private ImageButton btnMore;
+    private View bottomNavBar;
+    private boolean isDesktopMode = false;
     private ProgressBar progressBar;
     private TextView tvTitle;
     private View toolbarLayout;
@@ -132,6 +150,8 @@ public class WebViewActivity extends AppCompatActivity {
         lastKnownThemeMode = new SettingsManager(this).getDarkMode();
 
         btnBack = findViewById(R.id.btnBack);
+        btnMore = findViewById(R.id.btnMore);
+        bottomNavBar = findViewById(R.id.bottomNavBar);
         progressBar = findViewById(R.id.progressBar);
         tvTitle = findViewById(R.id.tvTitle);
         toolbarLayout = findViewById(R.id.toolbarLayout);
@@ -148,7 +168,7 @@ public class WebViewActivity extends AppCompatActivity {
         btnTabCounter = findViewById(R.id.btnTabCounter);
         tvTabCount = findViewById(R.id.tvTabCount);
         webViewContainer = findViewById(R.id.webViewContainer);
-        EdgeToEdgeHelper.apply(this, toolbarLayout, findViewById(R.id.bottomNavBar));
+        EdgeToEdgeHelper.apply(this, toolbarLayout, bottomNavBar);
 
         dbHelper = new DatabaseHelper(this);
         continueWatchingHelper = new ContinueWatchingHelper(this);
@@ -156,12 +176,16 @@ public class WebViewActivity extends AppCompatActivity {
 
         String url = getIntent().getStringExtra("url");
         if (url == null) url = "";
+        String initialTitle = getIntent().getStringExtra("title");
 
         WebTab tab = savedInstanceState != null
                 ? tabManager.getActiveTab()
                 : tabManager.findByOpenedUrl(url);
         if (tab == null) {
             tab = tabManager.createNewTab(url);
+            if (initialTitle != null && !initialTitle.trim().isEmpty()) {
+                tab.setTitle(initialTitle.trim());
+            }
         }
         showTab(tab);
 
@@ -174,6 +198,9 @@ public class WebViewActivity extends AppCompatActivity {
 
         btnTabCounter.setOnClickListener(v ->
                 tabListLauncher.launch(new Intent(WebViewActivity.this, TabListActivity.class)));
+
+        btnMore.setOnClickListener(this::showMoreMenu);
+        tvTitle.setOnClickListener(v -> showEditUrlDialog());
 
         btnBack.setOnClickListener(v -> finish());
 
@@ -226,12 +253,17 @@ public class WebViewActivity extends AppCompatActivity {
         setIntent(intent);
         String url = intent.getStringExtra("url");
         if (url == null || url.isEmpty()) return;
+        String initialTitle = intent.getStringExtra("title");
 
         WebTab existing = tabManager.findByOpenedUrl(url);
         if (existing != null) {
             showTab(existing);
         } else {
-            openNewTab(url);
+            WebTab newTab = tabManager.createNewTab(url);
+            if (initialTitle != null && !initialTitle.trim().isEmpty()) {
+                newTab.setTitle(initialTitle.trim());
+            }
+            showTab(newTab);
         }
     }
 
@@ -415,8 +447,7 @@ public class WebViewActivity extends AppCompatActivity {
         settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString("Mozilla/5.0 (Linux; Android 13; SM-G998B) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        settings.setUserAgentString(isDesktopMode ? DESKTOP_UA : MOBILE_UA);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
 
@@ -633,31 +664,15 @@ public class WebViewActivity extends AppCompatActivity {
     // ============================================================
     private void trackContinueWatching(String title, String url) {
         if (title == null || title.isEmpty() || url == null || url.isEmpty()) return;
-        if (isLikelyHomePage(title)) return;
+        if (EpisodeParser.isLikelyHomePage(title)) return;
 
-        String episode = extractEpisode(title);
+        String episode = EpisodeParser.extractEpisode(title);
         String key = url + "|" + episode;
         if (key.equals(lastSavedContinueKey)) return;
 
-        String movieTitle = extractMovieTitle(title);
+        String movieTitle = EpisodeParser.extractMovieTitle(title);
         continueWatchingHelper.save(movieTitle, url, episode);
         lastSavedContinueKey = key;
-    }
-
-    private boolean isLikelyHomePage(String title) {
-        String lower = title.toLowerCase();
-        return lower.contains("trang chủ") || lower.contains("home") || lower.length() < 5;
-    }
-
-    private String extractEpisode(String title) {
-        Matcher m = EPISODE_PATTERN.matcher(title);
-        return m.find() ? m.group() : "";
-    }
-
-    private String extractMovieTitle(String title) {
-        return title.replaceAll(
-                "\\s*[-–|]?\\s*(Tập|tập|Tap|Ep|EP|Episode|Phần)\\s*\\d+.*$",
-                "").trim();
     }
 
     private void updateTabCounter() {
@@ -731,7 +746,7 @@ public class WebViewActivity extends AppCompatActivity {
 
     private boolean isVideoUrl(String url) {
         if (url == null || url.isEmpty()) return false;
-        String lowerUrl = url.toLowerCase();
+        String lowerUrl = url.toLowerCase(Locale.ROOT);
         return lowerUrl.endsWith(".mp4") || lowerUrl.endsWith(".m3u8") ||
                 lowerUrl.endsWith(".ts") || lowerUrl.endsWith(".avi") ||
                 lowerUrl.endsWith(".mkv") || lowerUrl.endsWith(".webm") ||
@@ -746,6 +761,123 @@ public class WebViewActivity extends AppCompatActivity {
 
     private void injectAdBlockScript(WebView view) {
         view.evaluateJavascript(AdFilterUtil.buildWebViewAdBlockScript(), null);
+    }
+
+    private void showMoreMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        Menu menu = popup.getMenu();
+        menu.add(0, 1, 0, "Mở bằng trình duyệt ngoài");
+        menu.add(0, 2, 1, "Sao chép link");
+        menu.add(0, 3, 2, "Chế độ máy tính").setCheckable(true).setChecked(isDesktopMode);
+        menu.add(0, 4, 3, "Nhập link khác");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            menu.add(0, 5, 4, "Thu nhỏ (PiP)");
+        }
+
+        popup.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1:
+                    if (!currentUrl.isEmpty()) {
+                        openSafely(new Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl)));
+                    }
+                    return true;
+                case 2:
+                    copyCurrentUrl();
+                    return true;
+                case 3:
+                    toggleDesktopMode();
+                    return true;
+                case 4:
+                    showEditUrlDialog();
+                    return true;
+                case 5:
+                    enterPipMode();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        popup.show();
+    }
+
+    private void copyCurrentUrl() {
+        if (currentUrl.isEmpty()) return;
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("url", currentUrl));
+            Toast.makeText(this, "Đã sao chép link", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void toggleDesktopMode() {
+        isDesktopMode = !isDesktopMode;
+        if (webView != null) {
+            webView.getSettings().setUserAgentString(isDesktopMode ? DESKTOP_UA : MOBILE_UA);
+            webView.getSettings().setSupportZoom(isDesktopMode);
+            webView.getSettings().setBuiltInZoomControls(isDesktopMode);
+            webView.getSettings().setDisplayZoomControls(false);
+            webView.reload();
+        }
+        Toast.makeText(this,
+                isDesktopMode ? "Đã bật chế độ máy tính" : "Đã về chế độ điện thoại",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void showEditUrlDialog() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setHint("https://...");
+        input.setText(currentUrl);
+        input.setSelectAllOnFocus(true);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        FrameLayout container = new FrameLayout(this);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(input);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Mở link")
+                .setView(container)
+                .setPositiveButton("Đi tới", (d, w) -> {
+                    String raw = input.getText().toString().trim();
+                    if (raw.isEmpty()) return;
+                    String lower = raw.toLowerCase(Locale.ROOT);
+                    if (lower.startsWith("http://")) {
+                        Toast.makeText(this, "Chỉ hỗ trợ liên kết HTTPS", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (!lower.startsWith("https://")) {
+                        raw = "https://" + raw;
+                    }
+                    currentUrl = raw;
+                    if (webView != null) {
+                        errorLayout.setVisibility(View.GONE);
+                        swipeRefreshLayout.setVisibility(View.VISIBLE);
+                        webView.loadUrl(raw);
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
+
+    private void enterPipMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                PictureInPictureParams params = new PictureInPictureParams.Builder()
+                        .setAspectRatio(new Rational(16, 9))
+                        .build();
+                enterPictureInPictureMode(params);
+            } catch (Exception e) {
+                Toast.makeText(this, "Thiết bị không hỗ trợ PiP", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        int visibility = isInPictureInPictureMode ? View.GONE : View.VISIBLE;
+        if (toolbarLayout != null) toolbarLayout.setVisibility(customView != null ? View.GONE : visibility);
+        if (bottomNavBar != null) bottomNavBar.setVisibility(visibility);
     }
 
     private void hideSystemUI() {
@@ -768,12 +900,15 @@ public class WebViewActivity extends AppCompatActivity {
             swipeRefreshLayout.setTargetWebView(null);
         }
         if (tabManager != null) {
-            for (Map.Entry<String, WebView> entry : tabWebViews.entrySet()) {
-                String id = entry.getKey();
-                WebView wv = entry.getValue();
-                if (wv != null && tabManager.getTabById(id) != null) {
-                    tabManager.updateTabInfo(id, wv.getUrl(), wv.getTitle());
-                    if (!isFinishing()) {
+            if (isFinishing()) {
+                // Đóng hẳn Activity -> dọn sạch metadata tab để lần mở sau không giữ tab rỗng mất history
+                tabManager.closeAllTabs();
+            } else {
+                for (Map.Entry<String, WebView> entry : tabWebViews.entrySet()) {
+                    String id = entry.getKey();
+                    WebView wv = entry.getValue();
+                    if (wv != null && tabManager.getTabById(id) != null) {
+                        tabManager.updateTabInfo(id, wv.getUrl(), wv.getTitle());
                         Bundle state = new Bundle();
                         wv.saveState(state);
                         tabManager.saveTabState(id, state);

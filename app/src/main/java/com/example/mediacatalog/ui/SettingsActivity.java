@@ -8,6 +8,9 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.net.VpnService;
 import android.os.Bundle;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -22,8 +25,10 @@ import androidx.core.content.ContextCompat;
 import com.example.mediacatalog.R;
 import com.example.mediacatalog.data.DatabaseHelper;
 import com.example.mediacatalog.service.DnsVpnService;
+import com.example.mediacatalog.util.AdFilterUtil;
 import com.example.mediacatalog.util.EdgeToEdgeHelper;
 import com.example.mediacatalog.util.SettingsManager;
+import com.example.mediacatalog.worker.UpdateCheckWorker;
 import com.google.android.material.appbar.MaterialToolbar;
 
 import org.json.JSONArray;
@@ -43,7 +48,9 @@ public class SettingsActivity extends AppCompatActivity {
     private DatabaseHelper dbHelper;
     private SwitchCompat switchDarkMode;
     private SwitchCompat switchVpn;
+    private SwitchCompat switchAutoUpdate;
     private TextView tvVpnStatus;
+    private TextView tvBlocklistCount;
     private RadioGroup radioGroupTheme;
     private RadioButton radioSystem, radioLight, radioDark;
     private RadioGroup radioGroupDns;
@@ -96,7 +103,9 @@ public class SettingsActivity extends AppCompatActivity {
 
         switchDarkMode = findViewById(R.id.switchDarkMode);
         switchVpn = findViewById(R.id.switchVpn);
+        switchAutoUpdate = findViewById(R.id.switchAutoUpdate);
         tvVpnStatus = findViewById(R.id.tvVpnStatus);
+        tvBlocklistCount = findViewById(R.id.tvBlocklistCount);
         radioGroupTheme = findViewById(R.id.radioGroupTheme);
         radioSystem = findViewById(R.id.radioSystem);
         radioLight = findViewById(R.id.radioLight);
@@ -181,6 +190,22 @@ public class SettingsActivity extends AppCompatActivity {
             } else {
                 stopVpnService();
             }
+        });
+
+        // ============ Custom Blocklist & Auto Update ============
+        updateBlocklistSummary();
+        findViewById(R.id.rowCustomBlocklist).setOnClickListener(v -> showCustomBlocklistDialog());
+
+        isUpdatingUI = true;
+        switchAutoUpdate.setChecked(UpdateCheckWorker.isPeriodicEnabled(this));
+        isUpdatingUI = false;
+        switchAutoUpdate.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isUpdatingUI) return;
+            UpdateCheckWorker.setPeriodicEnabled(this, isChecked);
+            Toast.makeText(this,
+                    isChecked ? "Đã bật tự kiểm tra phim mới mỗi 6 giờ"
+                            : "Đã tắt tự kiểm tra phim mới nền",
+                    Toast.LENGTH_SHORT).show();
         });
 
         // ============ Export / Import Bookmark ============
@@ -316,6 +341,71 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     // ============================================================
+    // DANH SÁCH CHẶN CÁ NHÂN
+    // ============================================================
+    private void updateBlocklistSummary() {
+        int count = AdFilterUtil.getCustomHosts().size();
+        tvBlocklistCount.setText(count == 0
+                ? "Chưa có tên miền tùy chỉnh — bấm để thêm"
+                : count + " tên miền đang chặn thêm");
+    }
+
+    private void showCustomBlocklistDialog() {
+        List<String> hosts = AdFilterUtil.getCustomHosts();
+        String[] items = hosts.toArray(new String[0]);
+
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this)
+                .setTitle("Tên miền chặn cá nhân")
+                .setPositiveButton("Thêm tên miền", (d, w) -> showAddBlockedHostDialog())
+                .setNegativeButton("Đóng", null);
+
+        if (items.length == 0) {
+            builder.setMessage("Chưa có tên miền nào.\nBấm \"Thêm tên miền\" để chặn quảng cáo riêng cho cả WebView và DNS VPN.");
+        } else {
+            builder.setItems(items, (d, which) -> {
+                String selected = items[which];
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("Xóa tên miền?")
+                        .setMessage("Bỏ chặn \"" + selected + "\"?")
+                        .setPositiveButton("Xóa", (d2, w2) -> {
+                            AdFilterUtil.removeCustomHost(this, selected);
+                            updateBlocklistSummary();
+                            Toast.makeText(this, "Đã bỏ chặn " + selected, Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton("Hủy", null)
+                        .show();
+            });
+        }
+        builder.show();
+    }
+
+    private void showAddBlockedHostDialog() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setHint("vd: ads.example.com");
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        FrameLayout container = new FrameLayout(this);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(input);
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Thêm tên miền chặn")
+                .setView(container)
+                .setPositiveButton("Thêm", (d, w) -> {
+                    String raw = input.getText().toString().trim();
+                    if (AdFilterUtil.addCustomHost(this, raw)) {
+                        updateBlocklistSummary();
+                        Toast.makeText(this, "Đã thêm vào danh sách chặn", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Tên miền không hợp lệ hoặc đã tồn tại",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
+
+    // ============================================================
     // VPN & DNS HELPERS
     // ============================================================
     private String getDnsLabel() {
@@ -423,12 +513,11 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void updateVpnStatus(boolean isOn) {
         if (isOn) {
-            tvVpnStatus.setText("🟢 VPN đang bật - Chặn quảng cáo & " + getDnsLabel());
-            tvVpnStatus.setTextColor(ContextCompat.getColor(this, R.color.primary));
+            tvVpnStatus.setText("🟢 VPN đang bật — Chặn quảng cáo & " + getDnsLabel());
+            tvVpnStatus.setTextColor(ContextCompat.getColor(this, R.color.primary_on_soft));
         } else {
             tvVpnStatus.setText("⚪ VPN đang tắt");
-            tvVpnStatus.setTextColor(ContextCompat.getColor(this,
-                    android.R.color.darker_gray));
+            tvVpnStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
         }
     }
 }

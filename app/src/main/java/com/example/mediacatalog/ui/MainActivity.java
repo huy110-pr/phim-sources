@@ -8,9 +8,13 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
@@ -49,10 +53,12 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.net.UnknownServiceException;
 import java.security.cert.CertPathValidatorException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -100,6 +106,11 @@ public class MainActivity extends AppCompatActivity {
     private List<String> linkList = new ArrayList<>();
     private List<String> fullLinkList = new ArrayList<>();
     private List<String> fullTitleList = new ArrayList<>();
+    private List<String> fetchedLinkList = new ArrayList<>();
+    private List<String> fetchedTitleList = new ArrayList<>();
+    private boolean showingBookmarks = false;
+    private List<SourceModel> renderedQuickSources = new ArrayList<>();
+    private Call<ResponseBody> currentFetchCall;
     private final Set<String> bookmarkedLinks = new HashSet<>();
     private BookmarkAdapter currentListAdapter;
     private final ExecutorService parseExecutor = Executors.newSingleThreadExecutor();
@@ -280,24 +291,69 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, "Vui lòng nhập link", Toast.LENGTH_SHORT).show();
                 return;
             }
+            hideKeyboard(edtUrl);
             url = normalizeUrl(url);
             edtUrl.setText(url);
             addToUrlHistory(url);
             fetchData(url);
         });
 
-        // ============ Nút Tìm kiếm ============
-        btnSearch.setOnClickListener(v -> {
-            String keyword = edtSearch.getText().toString().trim();
-            if (keyword.isEmpty()) {
-                Toast.makeText(this, "Nhập từ khóa cần tìm", Toast.LENGTH_SHORT).show();
-                return;
+        edtUrl.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_GO
+                    || actionId == EditorInfo.IME_ACTION_DONE) {
+                btnFetch.performClick();
+                return true;
             }
-            searchInList(keyword);
+            return false;
         });
 
-        // ============ Nút Bookmark ============
-        btnBookmarks.setOnClickListener(v -> showBookmarks());
+        // ============ Nút Tìm kiếm + lọc tức thời (TextWatcher) ============
+        btnSearch.setOnClickListener(v -> {
+            String keyword = edtSearch.getText().toString().trim();
+            hideKeyboard(edtSearch);
+            if (keyword.isEmpty()) {
+                restoreActiveList();
+                return;
+            }
+            searchInList(keyword, true);
+        });
+
+        edtSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (fullTitleList.isEmpty()) return;
+                String keyword = s != null ? s.toString().trim() : "";
+                if (keyword.isEmpty()) {
+                    restoreActiveList();
+                } else {
+                    searchInList(keyword, false);
+                }
+            }
+        });
+
+        edtSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                    || actionId == EditorInfo.IME_ACTION_DONE) {
+                btnSearch.performClick();
+                return true;
+            }
+            return false;
+        });
+
+        // ============ Nút Bookmark (chuyển đổi giữa Đã lưu và Kết quả fetch) ============
+        btnBookmarks.setOnClickListener(v -> {
+            if (showingBookmarks && !fetchedLinkList.isEmpty()) {
+                showFetchedResults();
+            } else {
+                showBookmarks();
+            }
+        });
 
         // ============ Nút Auto Update (WorkManager) ============
         btnAutoUpdate.setOnClickListener(v -> {
@@ -339,21 +395,8 @@ public class MainActivity extends AppCompatActivity {
         SourceRepository.getInstance().loadSources(this, new SourceRepository.OnSourcesLoadedListener() {
             @Override
             public void onSuccess(List<SourceModel> sources) {
-                if (isFinishing() || isDestroyed() || sources.isEmpty()) return;
-                chipGroupQuickSources.removeAllViews();
-                int limit = Math.min(sources.size(), 10);
-                for (int i = 0; i < limit; i++) {
-                    SourceModel source = sources.get(i);
-                    String label = (source.getIcon() != null && !source.getIcon().isEmpty()
-                            ? source.getIcon() + " " : "") + source.getName();
-                    Chip chip = new Chip(MainActivity.this);
-                    chip.setText(label);
-                    chip.setCheckable(false);
-                    chip.setClickable(true);
-                    chip.setOnClickListener(v -> openInWebView(source.getUrl()));
-                    chipGroupQuickSources.addView(chip);
-                }
-                scrollQuickSources.setVisibility(View.VISIBLE);
+                if (isFinishing() || isDestroyed()) return;
+                renderQuickSources(sources);
             }
 
             @Override
@@ -363,6 +406,56 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void renderQuickSources(List<SourceModel> sources) {
+        if (sources == null || sources.isEmpty()) {
+            scrollQuickSources.setVisibility(View.GONE);
+            renderedQuickSources = new ArrayList<>();
+            return;
+        }
+        if (sameSources(renderedQuickSources, sources)) return;
+        renderedQuickSources = new ArrayList<>(sources);
+        chipGroupQuickSources.removeAllViews();
+        int limit = Math.min(sources.size(), 10);
+        for (int i = 0; i < limit; i++) {
+            SourceModel source = sources.get(i);
+            String label = (source.getIcon() != null && !source.getIcon().isEmpty()
+                    ? source.getIcon() + " " : "") + source.getName();
+            Chip chip = new Chip(MainActivity.this);
+            chip.setText(label);
+            chip.setCheckable(false);
+            chip.setClickable(true);
+            chip.setChipCornerRadius(12f * getResources().getDisplayMetrics().density);
+            chip.setChipBackgroundColorResource(R.color.card_surface);
+            chip.setChipStrokeColorResource(R.color.stroke_subtle);
+            chip.setChipStrokeWidth(1f * getResources().getDisplayMetrics().density);
+            chip.setTextColor(getColor(R.color.text_primary));
+            chip.setTextSize(13f);
+            chip.setOnClickListener(v -> openInWebView(source.getUrl()));
+            chipGroupQuickSources.addView(chip);
+        }
+        scrollQuickSources.setVisibility(View.VISIBLE);
+    }
+
+    private boolean sameSources(List<SourceModel> a, List<SourceModel> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            String urlA = a.get(i).getUrl();
+            String urlB = b.get(i).getUrl();
+            String nameA = a.get(i).getName();
+            String nameB = b.get(i).getName();
+            if (urlA == null ? urlB != null : !urlA.equals(urlB)) return false;
+            if (nameA == null ? nameB != null : !nameA.equals(nameB)) return false;
+        }
+        return true;
+    }
+
+    private void hideKeyboard(View view) {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null && view != null) {
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        }
     }
 
     // ============================================================
@@ -375,6 +468,12 @@ public class MainActivity extends AppCompatActivity {
         refreshBookmarkCache();
         if (currentListAdapter != null) {
             currentListAdapter.notifyDataSetChanged();
+        }
+
+        // Đồng bộ lại chip nguồn nhanh nếu người dùng vừa làm mới bên SourceListActivity
+        List<SourceModel> cachedSources = SourceRepository.getInstance().getSourceList();
+        if (!cachedSources.isEmpty()) {
+            renderQuickSources(cachedSources);
         }
 
         // Reload continue watching
@@ -417,8 +516,8 @@ public class MainActivity extends AppCompatActivity {
     // ============================================================
     private String normalizeUrl(String url) {
         String u = url.trim();
-        if (!u.toLowerCase().startsWith("http://") &&
-                !u.toLowerCase().startsWith("https://")) {
+        if (!u.toLowerCase(Locale.ROOT).startsWith("http://") &&
+                !u.toLowerCase(Locale.ROOT).startsWith("https://")) {
             u = "https://" + u;
         }
         return u;
@@ -428,6 +527,10 @@ public class MainActivity extends AppCompatActivity {
     // LẤY DỮ LIỆU
     // ============================================================
     private void fetchData(String url) {
+        if (currentFetchCall != null) {
+            currentFetchCall.cancel();
+            currentFetchCall = null;
+        }
         btnFetch.setEnabled(false);
         showLoading();
 
@@ -440,10 +543,13 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        currentFetchCall = call;
         call.enqueue(new Callback<ResponseBody>() {
             @Override
             public void onResponse(@NonNull Call<ResponseBody> call,
                                    @NonNull Response<ResponseBody> response) {
+                if (call.isCanceled() || call != currentFetchCall) return;
+                currentFetchCall = null;
                 if (!response.isSuccessful() || response.body() == null) {
                     btnFetch.setEnabled(true);
                     showEmpty("Lỗi server: " + response.code());
@@ -499,13 +605,18 @@ public class MainActivity extends AppCompatActivity {
                     final int finalAdBlocked = adBlocked;
                     final String finalError = errorMsg;
                     runOnUiThread(() -> {
-                        if (isFinishing() || isDestroyed()) return;
+                        if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                         btnFetch.setEnabled(true);
 
                         if (finalError != null) {
                             showEmpty(finalError);
                             return;
                         }
+
+                        fetchedLinkList = new ArrayList<>(parsedLinks);
+                        fetchedTitleList = new ArrayList<>(displayList);
+                        showingBookmarks = false;
+                        btnBookmarks.setText("Đã lưu");
 
                         linkList.clear();
                         fullLinkList.clear();
@@ -539,6 +650,8 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call<ResponseBody> call,
                                   @NonNull Throwable t) {
+                if (call.isCanceled() || call != currentFetchCall) return;
+                currentFetchCall = null;
                 if (isFinishing() || isDestroyed()) return;
                 btnFetch.setEnabled(true);
                 if (isSslError(t)) {
@@ -562,7 +675,24 @@ public class MainActivity extends AppCompatActivity {
         return false;
     }
 
+    private boolean isCleartextError(Throwable t) {
+        Throwable cur = t;
+        while (cur != null) {
+            String msg = cur.getMessage();
+            if (cur instanceof UnknownServiceException
+                    || (msg != null && msg.toUpperCase(Locale.ROOT).contains("CLEARTEXT"))) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
     private String formatNetworkError(Throwable t) {
+        if (isCleartextError(t)) {
+            return "Trang web dùng HTTP không bảo mật.\n" +
+                    "Ứng dụng chỉ hỗ trợ kết nối HTTPS (thử đổi sang https://).";
+        }
         if (isSslError(t)) {
             return "Không thể xác minh chứng chỉ bảo mật (SSL) của trang web.\n" +
                     "Trang có thể thiếu chứng chỉ trung gian, bị nhà mạng chặn, " +
@@ -583,6 +713,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (currentFetchCall != null) {
+            currentFetchCall.cancel();
+            currentFetchCall = null;
+        }
         parseExecutor.shutdownNow();
         super.onDestroy();
     }
@@ -619,13 +753,14 @@ public class MainActivity extends AppCompatActivity {
     // ============================================================
     // TÌM KIẾM
     // ============================================================
-    private void searchInList(String keyword) {
+    private void searchInList(String keyword, boolean showToast) {
         List<String> searchResults = new ArrayList<>();
         List<String> searchLinks = new ArrayList<>();
 
+        String lowerKeyword = keyword.toLowerCase(Locale.getDefault());
         for (int i = 0; i < fullTitleList.size(); i++) {
-            if (fullTitleList.get(i).toLowerCase()
-                    .contains(keyword.toLowerCase())) {
+            if (fullTitleList.get(i).toLowerCase(Locale.getDefault())
+                    .contains(lowerKeyword)) {
                 searchResults.add(fullTitleList.get(i));
                 searchLinks.add(fullLinkList.get(i));
             }
@@ -640,8 +775,10 @@ public class MainActivity extends AppCompatActivity {
         currentListAdapter = new BookmarkAdapter(this, searchResults, linkList);
         listView.setAdapter(currentListAdapter);
         showList();
-        Toast.makeText(this, "Tìm thấy " + searchResults.size() + " kết quả",
-                Toast.LENGTH_SHORT).show();
+        if (showToast) {
+            Toast.makeText(this, "Tìm thấy " + searchResults.size() + " kết quả",
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ============================================================
@@ -691,10 +828,36 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void restoreActiveList() {
+        if (showingBookmarks) {
+            showBookmarks();
+        } else {
+            showFetchedResults();
+        }
+    }
+
+    private void showFetchedResults() {
+        showingBookmarks = false;
+        btnBookmarks.setText("Đã lưu");
+        if (fetchedTitleList.isEmpty()) {
+            showEmpty("Nhập link ở trên và bấm mũi tên để bắt đầu");
+            return;
+        }
+        linkList = new ArrayList<>(fetchedLinkList);
+        fullLinkList = new ArrayList<>(fetchedLinkList);
+        fullTitleList = new ArrayList<>(fetchedTitleList);
+        currentListAdapter = new BookmarkAdapter(
+                this, new ArrayList<>(fetchedTitleList), new ArrayList<>(fetchedLinkList));
+        listView.setAdapter(currentListAdapter);
+        showList();
+    }
+
     private void showBookmarks() {
         List<DatabaseHelper.BookmarkItem> bookmarks = dbHelper.getAllBookmarks();
 
         if (bookmarks.isEmpty()) {
+            showingBookmarks = false;
+            btnBookmarks.setText("Đã lưu");
             showEmpty("Chưa có phim nào được lưu\nBấm ☆ trong danh sách để lưu lại");
             return;
         }
@@ -708,6 +871,9 @@ public class MainActivity extends AppCompatActivity {
             links.add(item.link);
             if (item.link != null) bookmarkedLinks.add(item.link);
         }
+
+        showingBookmarks = true;
+        btnBookmarks.setText(!fetchedLinkList.isEmpty() ? "Kết quả" : "Đã lưu");
 
         linkList = new ArrayList<>(links);
         fullLinkList = new ArrayList<>(links);

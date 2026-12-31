@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -125,14 +126,22 @@ public class SourceRepository {
     }
 
     private List<SourceModel> parseSources(String json) {
-        SourceResponse sourceResponse = gson.fromJson(json, SourceResponse.class);
+        return parseSourcesJson(json, gson);
+    }
+
+    public static List<SourceModel> parseSourcesJson(String json) {
+        return parseSourcesJson(json, new Gson());
+    }
+
+    private static List<SourceModel> parseSourcesJson(String json, Gson gsonInstance) {
+        SourceResponse sourceResponse = gsonInstance.fromJson(json, SourceResponse.class);
         if (sourceResponse == null || sourceResponse.getSources() == null) {
             return null;
         }
         List<SourceModel> result = new ArrayList<>();
         for (SourceModel source : sourceResponse.getSources()) {
             if (source != null && source.getUrl() != null
-                    && source.getUrl().toLowerCase().startsWith("https://")) {
+                    && source.getUrl().toLowerCase(Locale.ROOT).startsWith("https://")) {
                 result.add(source);
             }
         }

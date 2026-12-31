@@ -40,6 +40,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -61,6 +62,8 @@ public class UpdateCheckWorker extends Worker {
     private static final String PERIODIC_WORK_NAME = "media_catalog_periodic_update";
     private static final String ONETIME_WORK_NAME = "media_catalog_manual_update";
     private static final int MAX_NEW_PER_RUN = 10;
+    public static final String PREFS_SETTINGS = "app_settings";
+    public static final String KEY_AUTO_UPDATE_ENABLED = "auto_update_enabled";
 
     private final OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -85,6 +88,27 @@ public class UpdateCheckWorker extends Worker {
                 PERIODIC_WORK_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
                 request);
+    }
+
+    public static void cancelPeriodic(@NonNull Context context) {
+        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME);
+    }
+
+    public static boolean isPeriodicEnabled(@NonNull Context context) {
+        return context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_AUTO_UPDATE_ENABLED, true);
+    }
+
+    public static void setPeriodicEnabled(@NonNull Context context, boolean enabled) {
+        context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_AUTO_UPDATE_ENABLED, enabled)
+                .apply();
+        if (enabled) {
+            schedulePeriodic(context);
+        } else {
+            cancelPeriodic(context);
+        }
     }
 
     public static void enqueueOneTime(@NonNull Context context) {
@@ -130,7 +154,7 @@ public class UpdateCheckWorker extends Worker {
 
         for (SourceModel source : sources) {
             String url = source.getUrl();
-            if (url == null || !url.toLowerCase().startsWith("https://")) continue;
+            if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) continue;
 
             try {
                 Request request = new Request.Builder()
@@ -155,7 +179,7 @@ public class UpdateCheckWorker extends Worker {
                         String link = item.attr("abs:href").trim();
 
                         if (title.length() <= 5 || link.isEmpty()) continue;
-                        if (!link.toLowerCase().startsWith("https://")) continue;
+                        if (!link.toLowerCase(Locale.ROOT).startsWith("https://")) continue;
                         if (AdFilterUtil.isAd(title, link)) continue;
 
                         discoveredLinks.add(link);

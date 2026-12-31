@@ -1,20 +1,25 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
 
-    <!-- Theme chính - Material3 hỗ trợ DayNight -->
+    <!-- Theme chính - Material3 DayNight (Light) -->
     <style name="Theme.MediaCatalog" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/primary_soft</item>
+        <item name="colorOnPrimaryContainer">@color/primary_on_soft</item>
         <item name="colorSecondary">@color/accent</item>
         <item name="colorOnSecondary">@color/white</item>
 
-        <item name="android:statusBarColor">@color/primary_dark</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
-    </style>
+        <item name="android:colorBackground">@color/screen_bg</item>
+        <item name="android:windowBackground">@color/screen_bg</item>
+        <item name="colorSurface">@color/card_surface</item>
+        <item name="colorSurfaceContainer">@color/card_surface</item>
+        <item name="colorOutlineVariant">@color/stroke_subtle</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
 
-    <!-- Theme cho WebView -->
-    <style name="Theme.MediaCatalog.WebView" parent="Theme.MediaCatalog">
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowFullscreen">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
 </resources>

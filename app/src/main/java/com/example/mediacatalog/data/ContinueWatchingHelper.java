@@ -6,8 +6,10 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Lưu phim đang xem dở (Continue Watching)
@@ -58,14 +60,31 @@ public class ContinueWatchingHelper extends SQLiteOpenHelper {
 
         SQLiteDatabase db = getWritableDatabase();
 
-        // Xóa bản ghi cũ cùng link hoặc cùng tên phim để chuyển tập chỉ cập nhật 1 mục
+        // Xóa bản ghi cũ cùng link hoặc cùng host + tiêu đề phim (tránh xóa nhầm phim khác trùng tên chung chung)
         db.delete(TABLE, COL_LINK + "=?", new String[]{link});
-        if (title != null && !title.trim().isEmpty() && !title.equals(link)) {
-            db.delete(TABLE, COL_TITLE + "=?", new String[]{title.trim()});
+        String cleanTitle = title != null ? title.trim() : "";
+        String host = extractHost(link);
+        if (cleanTitle.length() >= 5 && !cleanTitle.equals(link)
+                && !isGenericTitle(cleanTitle) && !host.isEmpty()) {
+            Cursor c = db.query(TABLE, new String[]{COL_ID, COL_LINK},
+                    COL_TITLE + "=?", new String[]{cleanTitle}, null, null, null);
+            List<Integer> idsToDelete = new ArrayList<>();
+            if (c.moveToFirst()) {
+                do {
+                    String existingLink = c.getString(1);
+                    if (host.equalsIgnoreCase(extractHost(existingLink))) {
+                        idsToDelete.add(c.getInt(0));
+                    }
+                } while (c.moveToNext());
+            }
+            c.close();
+            for (Integer id : idsToDelete) {
+                db.delete(TABLE, COL_ID + "=?", new String[]{String.valueOf(id)});
+            }
         }
 
         ContentValues values = new ContentValues();
-        values.put(COL_TITLE, title != null && !title.trim().isEmpty() ? title.trim() : link);
+        values.put(COL_TITLE, !cleanTitle.isEmpty() ? cleanTitle : link);
         values.put(COL_LINK, link);
         values.put(COL_EPISODE, episode != null ? episode : "");
         values.put(COL_TIME, System.currentTimeMillis());
@@ -115,6 +134,23 @@ public class ContinueWatchingHelper extends SQLiteOpenHelper {
 
     public void clearAll() {
         getWritableDatabase().delete(TABLE, null, null);
+    }
+
+    private static String extractHost(String link) {
+        if (link == null || link.isEmpty()) return "";
+        try {
+            String host = URI.create(link).getHost();
+            return host != null ? host.toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "") : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static boolean isGenericTitle(String title) {
+        String lower = title.toLowerCase(Locale.getDefault());
+        return lower.equals("xem phim") || lower.equals("xem phim online")
+                || lower.equals("anime") || lower.equals("trang chủ")
+                || lower.equals("home") || lower.equals("animehay");
     }
 
     public static class Item {

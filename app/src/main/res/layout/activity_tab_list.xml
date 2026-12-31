@@ -4,34 +4,41 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?android:attr/colorBackground">
+    android:background="@color/screen_bg">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/primary"
+        android:layout_height="wrap_content"
+        android:minHeight="?attr/actionBarSize"
+        android:background="@drawable/bg_header_gradient"
         app:title="Tab đang mở"
-        app:titleTextColor="@android:color/white"
+        app:titleTextColor="@color/white"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="@android:color/white"
+        app:navigationIconTint="@color/white"
         app:menu="@menu/tab_list_menu" />
 
     <TextView
         android:id="@+id/tvTabCount"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="12dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="6dp"
         android:text="0 tab"
-        android:textColor="?android:attr/textColorSecondary"
-        android:textSize="13sp" />
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerViewTabs"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:padding="6dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="16dp"
         android:clipToPadding="false" />
 
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -41,9 +48,10 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="16dp"
         android:text="Tab mới"
-        android:textColor="@android:color/white"
+        android:textColor="@color/white"
+        android:textStyle="bold"
         app:icon="@drawable/ic_add"
-        app:iconTint="@android:color/white"
+        app:iconTint="@color/white"
         app:backgroundTint="@color/primary" />
 
 </LinearLayout>

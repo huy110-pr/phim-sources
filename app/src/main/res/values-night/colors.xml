@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Màu cho DARK MODE -->
-    <color name="background">#121212</color>
-    <color name="text_primary">#E0E0E0</color>
-    <color name="text_secondary">#9E9E9E</color>
+    <!-- Bảng màu hiện đại - CHẾ ĐỘ TỐI -->
+    <color name="primary">#4F8FFF</color>
+    <color name="primary_dark">#1248B8</color>
+    <color name="primary_soft">#1A2A47</color>
+    <color name="primary_on_soft">#93BCFF</color>
+    <color name="accent">#FBBF24</color>
+    <color name="danger">#F87171</color>
+    <color name="danger_soft">#3B1D20</color>
+
+    <color name="screen_bg">#0E131B</color>
+    <color name="card_surface">#18202C</color>
+    <color name="input_bg">#1D2635</color>
+    <color name="stroke_subtle">#283448</color>
+    <color name="divider_subtle">#232E40</color>
+
+    <color name="text_primary">#F1F5F9</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_hint">#64748B</color>
     <color name="white">#FFFFFF</color>
-    <color name="black">#000000</color>
-    <color name="primary">#2196F3</color>
-    <color name="primary_dark">#1976D2</color>
-    <color name="accent">#FF5722</color>
+    <color name="header_subtitle">#DCE8FF</color>
+    <color name="header_icon_bg">#29FFFFFF</color>
 </resources>
